@@ -1,0 +1,111 @@
+class RepoItem {
+  final int rank;
+  final String id;
+  final String fullName;
+  final String owner;
+  final String name;
+  final String url;
+  final String description;
+  final String language;
+  final String languageColor;
+  final int stars;
+  final int forks;
+  final int starsPeriod;
+  final String period;
+  final String category;
+  final String authorAvatar;
+  final String? coverImage;
+  final List<String> gallery;
+  final String readmeExcerpt;
+
+  const RepoItem({
+    required this.rank,
+    required this.id,
+    required this.fullName,
+    required this.owner,
+    required this.name,
+    required this.url,
+    required this.description,
+    required this.language,
+    required this.languageColor,
+    required this.stars,
+    required this.forks,
+    required this.starsPeriod,
+    required this.period,
+    required this.category,
+    required this.authorAvatar,
+    required this.coverImage,
+    required this.gallery,
+    required this.readmeExcerpt,
+  });
+
+  factory RepoItem.fromJson(Map<String, dynamic> json) {
+    return RepoItem(
+      rank: (json['rank'] as num?)?.toInt() ?? 0,
+      id: json['id']?.toString() ?? '',
+      fullName: json['full_name']?.toString() ?? '',
+      owner: json['owner']?.toString() ?? '',
+      name: json['name']?.toString() ?? '',
+      url: json['url']?.toString() ?? '',
+      description: json['description']?.toString() ?? '',
+      language: json['language']?.toString() ?? 'Unknown',
+      languageColor: json['language_color']?.toString() ?? '#6366F1',
+      stars: (json['stars'] as num?)?.toInt() ?? 0,
+      forks: (json['forks'] as num?)?.toInt() ?? 0,
+      starsPeriod: (json['stars_period'] as num?)?.toInt() ?? 0,
+      period: json['period']?.toString() ?? 'daily',
+      category: json['category']?.toString() ?? 'Tools',
+      authorAvatar: json['author_avatar']?.toString() ?? '',
+      coverImage: json['cover_image']?.toString(),
+      gallery: (json['gallery'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
+      readmeExcerpt: json['readme_excerpt']?.toString() ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'rank': rank,
+      'id': id,
+      'full_name': fullName,
+      'owner': owner,
+      'name': name,
+      'url': url,
+      'description': description,
+      'language': language,
+      'language_color': languageColor,
+      'stars': stars,
+      'forks': forks,
+      'stars_period': starsPeriod,
+      'period': period,
+      'category': category,
+      'author_avatar': authorAvatar,
+      'cover_image': coverImage,
+      'gallery': gallery,
+      'readme_excerpt': readmeExcerpt,
+    };
+  }
+
+  String get formattedStars {
+    if (stars >= 1000) {
+      return '${(stars / 1000).toStringAsFixed(1)}k';
+    }
+    return stars.toString();
+  }
+}
+
+class TrendingFeed {
+  final String period;
+  final String updatedAt;
+  final List<RepoItem> items;
+  final bool isOfflineFallback;
+
+  const TrendingFeed({
+    required this.period,
+    required this.updatedAt,
+    required this.items,
+    this.isOfflineFallback = false,
+  });
+}
