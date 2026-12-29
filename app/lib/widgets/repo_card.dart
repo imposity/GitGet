@@ -1,24 +1,36 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/repo_item.dart';
+import '../services/translation_service.dart';
+import '../theme/x_theme.dart';
+import '../utils/image_url_helper.dart';
+import 'glass_widgets.dart';
+import 'smart_image.dart';
+import 'translatable_text.dart';
 
-Color parseHexColor(String hex, {Color fallback = const Color(0xFF6366F1)}) {
+Color parseHexColor(String hex, {Color fallback = XTheme.blue}) {
   final cleaned = hex.replaceAll('#', '').trim();
   if (cleaned.length == 6) {
-    return Color(int.tryParse('FF$cleaned', radix: 16) ?? fallback.value);
+    return Color(int.tryParse('FF$cleaned', radix: 16) ?? fallback.toARGB32());
   }
   if (cleaned.length == 8) {
-    return Color(int.tryParse(cleaned, radix: 16) ?? fallback.value);
+    return Color(int.tryParse(cleaned, radix: 16) ?? fallback.toARGB32());
   }
   return fallback;
 }
 
+/// Frosted Glass X-style Timeline Post Card for a GitHub repository.
 class RepoCard extends StatelessWidget {
   final RepoItem item;
   final bool isBookmarked;
   final VoidCallback onTap;
   final VoidCallback onBookmarkTap;
+  final TranslationService? translationService;
+
+  /// Prefix to keep Hero tags unique across tabs (Discover / Bookmarks) since
+  /// all pages live in the same IndexedStack route.
+  final String heroTagPrefix;
 
   const RepoCard({
     super.key,
@@ -26,237 +38,355 @@ class RepoCard extends StatelessWidget {
     required this.isBookmarked,
     required this.onTap,
     required this.onBookmarkTap,
+    this.translationService,
+    this.heroTagPrefix = '',
   });
 
   @override
   Widget build(BuildContext context) {
+    final xc = XColors(Theme.of(context).brightness == Brightness.dark);
     final langColor = parseHexColor(item.languageColor);
+    final coverCandidates = ImageUrlHelper.coverCandidates(item);
+    final avatarCandidates = ImageUrlHelper.avatarCandidates(item);
+    final hasImage = coverCandidates.isNotEmpty;
+    final avatarFallback = Container(
+      color: xc.surface,
+      alignment: Alignment.center,
+      child: Icon(Icons.code, size: 18, color: xc.textSecondary),
+    );
 
-    return GestureDetector(
+    return GlassCard(
       onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.04),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
+      margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Circular author avatar with subtle glowing ring
+          Container(
+            padding: const EdgeInsets.all(1.5),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                colors: [
+                  langColor.withValues(alpha: 0.9),
+                  XTheme.blue.withValues(alpha: 0.6),
+                ],
+              ),
             ),
-          ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildCover(langColor),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF1F2328),
-                    ),
+            child: Hero(
+              tag: '${heroTagPrefix}avatar_${item.id}',
+              child: ClipOval(
+                child: SizedBox(
+                  width: 38,
+                  height: 38,
+                  child: SmartImage(
+                    urls: avatarCandidates,
+                    fit: BoxFit.cover,
+                    memCacheWidth: 96,
+                    memCacheHeight: 96,
+                    placeholder: avatarFallback,
+                    errorWidget: avatarFallback,
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    item.description,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      height: 1.35,
-                      color: Color(0xFF57606A),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 10,
-                        backgroundColor: const Color(0xFFF0F2F5),
-                        backgroundImage: item.authorAvatar.isNotEmpty
-                            ? CachedNetworkImageProvider(item.authorAvatar)
-                            : null,
-                        child: item.authorAvatar.isEmpty
-                            ? const Icon(Icons.code, size: 12)
-                            : null,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          item.owner,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            color: Color(0xFF6E7781),
-                          ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Header: repo name + verified + @owner + +★ pill
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        item.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.2,
+                          color: xc.textPrimary,
                         ),
                       ),
-                      InkWell(
-                        onTap: onBookmarkTap,
-                        borderRadius: BorderRadius.circular(12),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                            vertical: 2,
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.verified_rounded,
+                        size: 15, color: XTheme.blue),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        '@${item.owner}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: xc.textSecondary,
+                        ),
+                      ),
+                    ),
+                    if (item.starsPeriod > 0) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: XTheme.green.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: XTheme.green.withValues(alpha: 0.35),
+                            width: 0.8,
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                isBookmarked
-                                    ? Icons.favorite
-                                    : Icons.favorite_border,
-                                size: 15,
-                                color: isBookmarked
-                                    ? const Color(0xFFFF2442)
-                                    : const Color(0xFF8C959F),
-                              ),
-                              const SizedBox(width: 3),
-                              Text(
-                                item.formattedStars,
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w500,
-                                  color: Color(0xFF6E7781),
-                                ),
-                              ),
-                            ],
+                        ),
+                        child: Text(
+                          '+${item.starsPeriod} ★',
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: XTheme.green,
                           ),
                         ),
                       ),
                     ],
+                  ],
+                ),
+                const SizedBox(height: 6),
+                // Description + hashtags (auto-translated with toggleable badge)
+                TranslatableText(
+                  id: item.id,
+                  originalText: item.description,
+                  pretranslatedText: item.descriptionZh,
+                  translationService: translationService,
+                  maxLines: 4,
+                  suffixTags: '#${item.category} #${item.language}',
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.45,
+                    color: xc.textPrimary,
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 10),
+                if (hasImage)
+                  _buildMediaBox(xc, langColor, coverCandidates)
+                else
+                  _buildQuoteRepoCard(xc, langColor),
+                const SizedBox(height: 10),
+                // Action row
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _actionPill(
+                      icon: Icons.star_rounded,
+                      label: item.formattedStars,
+                      color: const Color(0xFFF59E0B),
+                      textColor: xc.textSecondary,
+                    ),
+                    _actionPill(
+                      icon: Icons.call_split_rounded,
+                      label: _formatCount(item.forks),
+                      color: xc.textSecondary,
+                      textColor: xc.textSecondary,
+                    ),
+                    InkWell(
+                      onTap: onBookmarkTap,
+                      borderRadius: BorderRadius.circular(14),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isBookmarked
+                              ? XTheme.pink.withValues(alpha: 0.16)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isBookmarked
+                                  ? Icons.favorite_rounded
+                                  : Icons.favorite_border_rounded,
+                              size: 16,
+                              color:
+                                  isBookmarked ? XTheme.pink : xc.textSecondary,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              isBookmarked ? '已收藏' : '收藏',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: isBookmarked
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                                color: isBookmarked
+                                    ? XTheme.pink
+                                    : xc.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () async {
+                        await Clipboard.setData(
+                          ClipboardData(text: 'git clone ${item.url}.git'),
+                        );
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              behavior: SnackBarBehavior.floating,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              content: const Text('已复制 git clone 命令'),
+                              duration: const Duration(seconds: 1),
+                            ),
+                          );
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(14),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 4,
+                        ),
+                        child: Icon(
+                          Icons.ios_share_rounded,
+                          size: 16,
+                          color: xc.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMediaBox(XColors xc, Color langColor, List<String> imageUrls) {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: xc.glassBorder, width: 0.9),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: AspectRatio(
+        aspectRatio: 16 / 9,
+        child: SmartImage(
+          urls: imageUrls,
+          fit: BoxFit.cover,
+          memCacheWidth: 720,
+          placeholder: Container(color: xc.surface),
+          errorWidget: _buildQuoteRepoCard(xc, langColor),
         ),
       ),
     );
   }
 
-  Widget _buildCover(Color langColor) {
-    final hasImage =
-        item.coverImage != null && item.coverImage!.trim().isNotEmpty;
-
-    return Stack(
-      children: [
-        if (hasImage)
-          AspectRatio(
-            aspectRatio: 1.15,
-            child: CachedNetworkImage(
-              imageUrl: item.coverImage!,
-              fit: BoxFit.cover,
-              placeholder: (_, __) => _buildFallbackCard(langColor, compact: true),
-              errorWidget: (_, __, ___) =>
-                  _buildFallbackCard(langColor, compact: true),
-            ),
-          )
-        else
-          _buildFallbackCard(langColor, compact: false),
-        if (item.starsPeriod > 0)
-          Positioned(
-            top: 8,
-            right: 8,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-              decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.65),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                '+${item.starsPeriod} ★',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
+  Widget _buildQuoteRepoCard(XColors xc, Color langColor) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            langColor.withValues(alpha: 0.16),
+            xc.surface,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: xc.glassBorder, width: 0.9),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(
+              color: langColor,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: langColor.withValues(alpha: 0.6),
+                  blurRadius: 8,
                 ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              item.fullName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: xc.textPrimary,
               ),
             ),
           ),
-        Positioned(
-          top: 8,
-          left: 8,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.9),
-              borderRadius: BorderRadius.circular(20),
+              color: xc.surface,
+              borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
-              item.category,
-              style: const TextStyle(
-                color: Color(0xFF1F2328),
-                fontSize: 10,
+              item.language,
+              style: TextStyle(
+                fontSize: 11,
                 fontWeight: FontWeight.w600,
+                color: xc.textSecondary,
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _actionPill({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required Color textColor,
+  }) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 16, color: color),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: textColor,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildFallbackCard(Color langColor, {required bool compact}) {
-    return Container(
-      width: double.infinity,
-      height: compact ? null : 132,
-      padding: const EdgeInsets.fromLTRB(12, 34, 12, 14),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            langColor.withOpacity(0.85),
-            langColor.withOpacity(0.55),
-            const Color(0xFF1F2328),
-          ],
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              item.language,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            item.fullName,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              height: 1.25,
-            ),
-          ),
-        ],
-      ),
-    );
+  String _formatCount(int n) {
+    if (n >= 1000) {
+      return '${(n / 1000).toStringAsFixed(1)}k';
+    }
+    return n.toString();
   }
 }

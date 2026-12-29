@@ -18,6 +18,15 @@ class RepoItem {
   final List<String> gallery;
   final String readmeExcerpt;
 
+  /// Pre-translated Chinese description baked by GitHub Actions.
+  final String? descriptionZh;
+
+  /// Repo-relative WebP paths under `data/` (e.g. `images/covers/x.webp`),
+  /// served from jsDelivr CDN with zero on-device translation/compression.
+  final String? avatarLocal;
+  final String? coverLocal;
+  final List<String> galleryLocal;
+
   const RepoItem({
     required this.rank,
     required this.id,
@@ -37,7 +46,16 @@ class RepoItem {
     required this.coverImage,
     required this.gallery,
     required this.readmeExcerpt,
+    this.descriptionZh,
+    this.avatarLocal,
+    this.coverLocal,
+    this.galleryLocal = const [],
   });
+
+  static String? _nonEmptyString(dynamic value) {
+    final s = value?.toString().trim();
+    return (s == null || s.isEmpty) ? null : s;
+  }
 
   factory RepoItem.fromJson(Map<String, dynamic> json) {
     return RepoItem(
@@ -56,12 +74,20 @@ class RepoItem {
       period: json['period']?.toString() ?? 'daily',
       category: json['category']?.toString() ?? 'Tools',
       authorAvatar: json['author_avatar']?.toString() ?? '',
-      coverImage: json['cover_image']?.toString(),
+      coverImage: _nonEmptyString(json['cover_image']),
       gallery: (json['gallery'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
           const [],
       readmeExcerpt: json['readme_excerpt']?.toString() ?? '',
+      descriptionZh: _nonEmptyString(json['description_zh']),
+      avatarLocal: _nonEmptyString(json['avatar_local']),
+      coverLocal: _nonEmptyString(json['cover_local']),
+      galleryLocal: (json['gallery_local'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .where((e) => e.trim().isNotEmpty)
+              .toList() ??
+          const [],
     );
   }
 
@@ -74,6 +100,7 @@ class RepoItem {
       'name': name,
       'url': url,
       'description': description,
+      'description_zh': descriptionZh,
       'language': language,
       'language_color': languageColor,
       'stars': stars,
@@ -82,8 +109,11 @@ class RepoItem {
       'period': period,
       'category': category,
       'author_avatar': authorAvatar,
+      'avatar_local': avatarLocal,
       'cover_image': coverImage,
+      'cover_local': coverLocal,
       'gallery': gallery,
+      'gallery_local': galleryLocal,
       'readme_excerpt': readmeExcerpt,
     };
   }

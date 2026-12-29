@@ -9,9 +9,14 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: update-trending
+  cancel-in-progress: false
+
 jobs:
   fetch-trending:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
@@ -30,11 +35,13 @@ jobs:
       - name: Run GitGet scraper
         run: python scraper/fetch_trending.py
 
-      - name: Commit and push updated JSON data
+      - name: Commit and push updated JSON, WebP images and caches
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/*.json app/assets/data/daily.json
+          # data/ contains daily/weekly/monthly JSON, meta, images/ WebP cache,
+          # translation_cache.json and image_cache.json.
+          git add data app/assets/data/daily.json
           if git diff --staged --quiet; then
             echo "No changes to commit."
           else

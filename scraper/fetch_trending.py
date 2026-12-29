@@ -1,15 +1,24 @@
 #!/usr/bin/env python3
 """
-GitGet Data Scraper
-Fetches GitHub Trending repositories (daily, weekly, monthly),
-extracts clean README cover images & galleries (filtering out badges),
-and outputs static JSON files for the GitGet Flutter app.
+GitGet Data Scraper (Pre-translated + WebP CDN Cache Edition)
+
+Runs in GitHub Actions (overseas, fast network):
+1. Fetches GitHub Trending (daily / weekly / monthly).
+2. Extracts clean README cover images & galleries (filtering out badges/SVGs).
+3. Pre-translates descriptions to Simplified Chinese (description_zh) and
+   caches results in data/translation_cache.json.
+4. Downloads avatars / covers / gallery images, compresses them into tiny
+   static WebP files under data/images/, and records the mapping in
+   data/image_cache.json. Filenames include a content hash so the CDN never
+   serves a stale image when a repo's cover changes.
+5. Writes daily/weekly/monthly JSON + meta.json + offline fallback asset.
 """
 
 from __future__ import annotations
 
+import hashlib
+import io
 import json
-import os
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -21,9 +30,32 @@ from urllib.parse import urljoin
 import requests
 from bs4 import BeautifulSoup
 
+try:
+    from PIL import Image, ImageOps
+except ImportError:
+    Image = None  # type: ignore[assignment]
+    ImageOps = None  # type: ignore[assignment]
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
+IMAGES_DIR = DATA_DIR / "images"
+COVERS_DIR = IMAGES_DIR / "covers"
+AVATARS_DIR = IMAGES_DIR / "avatars"
+GALLERY_DIR = IMAGES_DIR / "gallery"
+TRANSLATION_CACHE_PATH = DATA_DIR / "translation_cache.json"
+IMAGE_CACHE_PATH = DATA_DIR / "image_cache.json"
 APP_ASSET_DIR = BASE_DIR / "app" / "assets" / "data"
+
+# Max extra gallery images cached beyond the cover (cover is gallery[0]).
+MAX_GALLERY_CACHE = 3
+# Image compression parameters (keep files tiny: tens of KB each).
+AVATAR_SIZE = 96
+AVATAR_QUALITY = 80
+COVER_MAX_WIDTH = 720
+COVER_QUALITY = 74
+GALLERY_MAX_WIDTH = 720
+GALLERY_QUALITY = 72
+MAX_IMAGE_BYTES = 6 * 1024 * 1024
 
 HEADERS = {
     "User-Agent": (
@@ -65,97 +97,44 @@ BADGE_DOMAINS_OR_KEYWORDS = (
     "vercel.com/button",
     "heroku.com/deploy",
     "discord.com/api/guilds",
+    "trendshift.io/api/badge",
 )
 
 CATEGORY_RULES: list[tuple[str, tuple[str, ...]]] = [
     (
         "AI",
         (
-            "ai",
-            "llm",
-            "gpt",
-            "agent",
-            "rag",
-            "diffusion",
-            "transformer",
-            "model",
-            "machine learning",
-            "deep learning",
-            "neural",
-            "openai",
-            "claude",
-            "gemini",
-            "ollama",
-            "langchain",
-            "mcp",
-            "vision",
-            "whisper",
+            "ai", "llm", "gpt", "agent", "rag", "diffusion", "transformer",
+            "model", "machine learning", "deep learning", "neural", "openai",
+            "claude", "gemini", "ollama", "langchain", "mcp", "vision", "whisper",
         ),
     ),
     (
         "Mobile",
         (
-            "flutter",
-            "dart",
-            "react native",
-            "ios",
-            "android",
-            "swift",
-            "kotlin",
-            "mobile",
-            "apk",
-            "expo",
+            "flutter", "dart", "react native", "ios", "android", "swift",
+            "kotlin", "mobile", "apk", "expo",
         ),
     ),
     (
         "Frontend",
         (
-            "react",
-            "vue",
-            "nextjs",
-            "next.js",
-            "tailwind",
-            "css",
-            "ui",
-            "frontend",
-            "svelte",
-            "typescript",
-            "web",
-            "canvas",
-            "webgl",
+            "react", "vue", "nextjs", "next.js", "tailwind", "css", "ui",
+            "frontend", "svelte", "typescript", "web", "canvas", "webgl",
         ),
     ),
     (
         "Backend",
         (
-            "rust",
-            "go",
-            "golang",
-            "database",
-            "sql",
-            "redis",
-            "docker",
-            "kubernetes",
-            "k8s",
-            "server",
-            "api",
-            "microservice",
-            "proxy",
-            "linux",
+            "rust", "go", "golang", "database", "sql", "redis", "docker",
+            "kubernetes", "k8s", "server", "api", "microservice", "proxy", "linux",
         ),
     ),
     (
         "Game",
         (
-            "game",
-            "unity",
-            "godot",
-            "unreal",
-            "pygame",
-            "engine",
-            "3d",
-            "shader",
-            "minecraft",
+            "game", "unity", "godot", "unreal", "pygame", "engine", "3d",
+            "shader", "minecraft",
         ),
     ),
 ]
@@ -164,6 +143,18 @@ CATEGORY_RULES: list[tuple[str, tuple[str, ...]]] = [
 def parse_number(text: str) -> int:
     digits = re.sub(r"[^\d]", "", text or "")
     return int(digits) if digits else 0
+
+
+def short_hash(value: str) -> str:
+    return hashlib.sha1(value.encode("utf-8")).hexdigest()[:12]
+
+
+def is_mostly_chinese(text: str) -> bool:
+    t = (text or "").strip()
+    if not t:
+        return True
+    cn_count = len(re.findall(r"[\u4e00-\u9fff]", t))
+    return cn_count >= 3 and (cn_count / len(t)) > 0.05
 
 
 def classify_repo(language: str, description: str, full_name: str) -> str:
@@ -182,8 +173,8 @@ def is_valid_showcase_image(url: str) -> bool:
         return False
     if any(bad in lower for bad in BADGE_DOMAINS_OR_KEYWORDS):
         return False
-    # Filter out obvious tiny SVG badges unless hosted as an image asset
-    if lower.endswith(".svg") and ("badge" in lower or "logo" in lower or "icon" in lower):
+    path_only = lower.split("?")[0]
+    if path_only.endswith(".svg"):
         return False
     return lower.startswith("http://") or lower.startswith("https://")
 
@@ -192,17 +183,15 @@ def resolve_image_url(raw_url: str, full_name: str, branch: str) -> str:
     url = raw_url.strip().strip("<>\"'")
     if not url:
         return ""
-    # Strip markdown title suffix if present
     url = url.split()[0]
     if url.startswith("http://") or url.startswith("https://"):
-        # Convert github.com/owner/repo/blob/branch/path to raw
-        blob_match = re.match(
-            r"^https?://github\.com/([^/]+/[^/]+)/blob/([^/]+)/(.*)$", url
+        gh_match = re.match(
+            r"^https?://github\.com/([^/]+/[^/]+)/(?:blob|raw)/([^/]+)/(.*)$", url
         )
-        if blob_match:
+        if gh_match:
             return (
-                f"https://raw.githubusercontent.com/{blob_match.group(1)}/"
-                f"{blob_match.group(2)}/{blob_match.group(3)}"
+                f"https://raw.githubusercontent.com/{gh_match.group(1)}/"
+                f"{gh_match.group(2)}/{gh_match.group(3)}"
             )
         return url
     if url.startswith("//"):
@@ -211,8 +200,265 @@ def resolve_image_url(raw_url: str, full_name: str, branch: str) -> str:
     return urljoin(base, url.lstrip("/"))
 
 
+# --------------------------------------------------------------------------- #
+# Persistent caches
+# --------------------------------------------------------------------------- #
+
+def _load_json_dict(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _save_json_dict(path: Path, data: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+# --------------------------------------------------------------------------- #
+# Translation
+# --------------------------------------------------------------------------- #
+
+def translation_cache_key(full_name: str, description: str) -> str:
+    return f"{full_name}::{short_hash(description)}"
+
+
+def translate_to_zh(text: str) -> str | None:
+    cleaned = (text or "").strip()
+    if not cleaned or is_mostly_chinese(cleaned):
+        return None
+
+    # 1. Google Translate free endpoint (very fast from GitHub Actions runners)
+    try:
+        resp = requests.get(
+            "https://translate.googleapis.com/translate_a/single",
+            params={
+                "client": "gtx",
+                "sl": "auto",
+                "tl": "zh-CN",
+                "dt": "t",
+                "q": cleaned,
+            },
+            headers=HEADERS,
+            timeout=8,
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            if isinstance(data, list) and data and isinstance(data[0], list):
+                parts = [
+                    seg[0]
+                    for seg in data[0]
+                    if isinstance(seg, list) and seg and isinstance(seg[0], str)
+                ]
+                result = "".join(parts).strip()
+                if result and result != cleaned:
+                    return result
+    except Exception:
+        pass
+
+    # 2. MyMemory fallback
+    try:
+        resp = requests.get(
+            "https://api.mymemory.translated.net/get",
+            params={"q": cleaned, "langpair": "en|zh-CN"},
+            headers=HEADERS,
+            timeout=8,
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            translated = (data.get("responseData") or {}).get("translatedText")
+            if (
+                isinstance(translated, str)
+                and translated.strip()
+                and translated.strip() != cleaned
+            ):
+                return translated.strip()
+    except Exception:
+        pass
+
+    return None
+
+
+def translate_with_retry(text: str, attempts: int = 2) -> str | None:
+    for attempt in range(attempts):
+        result = translate_to_zh(text)
+        if result:
+            return result
+        if attempt < attempts - 1:
+            time.sleep(1.5 * (attempt + 1))
+    return None
+
+
+def pretranslate_all(
+    unique_repos: dict[str, dict[str, Any]],
+    translation_cache: dict[str, str],
+) -> dict[str, str | None]:
+    """Phase A: translate every unique description (bounded concurrency)."""
+    results: dict[str, str | None] = {}
+    pending: list[tuple[str, str, str]] = []
+
+    for full_name, sample in unique_repos.items():
+        desc = (sample.get("description") or "").strip()
+        if not desc or is_mostly_chinese(desc):
+            results[full_name] = None
+            continue
+        key = translation_cache_key(full_name, desc)
+        cached = translation_cache.get(key)
+        if cached:
+            results[full_name] = cached
+            continue
+        pending.append((full_name, desc, key))
+
+    print(
+        f"  Translations: {len(unique_repos)} repos, "
+        f"{len(results)} cached/native, {len(pending)} to translate"
+    )
+
+    if pending:
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            futures = {
+                pool.submit(translate_with_retry, desc): (full_name, key)
+                for full_name, desc, key in pending
+            }
+            for fut in as_completed(futures):
+                full_name, key = futures[fut]
+                try:
+                    zh = fut.result()
+                except Exception:
+                    zh = None
+                results[full_name] = zh
+                if zh:
+                    translation_cache[key] = zh
+
+    ok = sum(1 for v in results.values() if v)
+    print(f"  Translations ready: {ok}/{len(results)} (failed ones fall back to original)")
+    return results
+
+
+# --------------------------------------------------------------------------- #
+# Image fetching + WebP compression
+# --------------------------------------------------------------------------- #
+
+def fetch_image_bytes(url: str) -> bytes | None:
+    if not url:
+        return None
+    path_only = url.lower().split("?")[0]
+    if path_only.endswith(".gif"):
+        # Animated GIFs are skipped for the static WebP cache.
+        return None
+    try:
+        resp = requests.get(url, headers=HEADERS, timeout=12)
+        if resp.status_code != 200 or not resp.content:
+            return None
+        if len(resp.content) > MAX_IMAGE_BYTES:
+            return None
+        return resp.content
+    except Exception:
+        return None
+
+
+def encode_webp(
+    raw: bytes,
+    *,
+    max_width: int,
+    quality: int,
+    square_size: int | None = None,
+) -> bytes | None:
+    if Image is None or ImageOps is None or not raw:
+        return None
+    try:
+        with Image.open(io.BytesIO(raw)) as img:
+            if getattr(img, "is_animated", False):
+                return None
+            if img.width < 8 or img.height < 8:
+                return None
+            has_alpha = img.mode in ("RGBA", "LA", "P")
+            img = img.convert("RGBA" if has_alpha else "RGB")
+            if square_size is not None:
+                img = ImageOps.fit(
+                    img,
+                    (square_size, square_size),
+                    method=Image.Resampling.LANCZOS,
+                )
+            elif img.width > max_width:
+                new_h = max(1, int(img.height * (max_width / img.width)))
+                img = img.resize((max_width, new_h), Image.Resampling.LANCZOS)
+            # Flatten transparent covers onto a dark surface; keep alpha for avatars.
+            if square_size is None and img.mode == "RGBA":
+                bg = Image.new("RGB", img.size, (15, 23, 42))
+                bg.paste(img, mask=img.split()[-1])
+                img = bg
+            buf = io.BytesIO()
+            img.save(buf, format="WEBP", quality=quality, method=4)
+            return buf.getvalue()
+    except Exception:
+        return None
+
+
+def cache_image(
+    *,
+    image_cache: dict[str, Any],
+    used_files: set[str],
+    used_keys: set[str],
+    repo: str,
+    kind: str,
+    src_url: str | None,
+    folder: str,
+    max_width: int,
+    quality: int,
+    square_size: int | None = None,
+) -> str | None:
+    """Download + compress + store an image once; return path relative to data/."""
+    if not src_url or Image is None:
+        return None
+    src_url = src_url.strip()
+    if not src_url:
+        return None
+
+    key = f"{repo}|{kind}"
+    cached = image_cache.get(key)
+    if isinstance(cached, dict) and cached.get("src") == src_url:
+        rel = str(cached.get("file") or "")
+        if rel and (DATA_DIR / rel).is_file():
+            used_files.add(rel)
+            used_keys.add(key)
+            return rel
+
+    raw = fetch_image_bytes(src_url)
+    if not raw:
+        return None
+    encoded = encode_webp(
+        raw,
+        max_width=max_width,
+        quality=quality,
+        square_size=square_size,
+    )
+    if not encoded:
+        return None
+
+    digest = hashlib.sha1(encoded).hexdigest()[:8]
+    slug = short_hash(repo)
+    rel = f"images/{folder}/{kind}-{slug}-{digest}.webp"
+    dest = DATA_DIR / rel
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if not dest.exists():
+        dest.write_bytes(encoded)
+
+    image_cache[key] = {"src": src_url, "file": rel}
+    used_files.add(rel)
+    used_keys.add(key)
+    return rel
+
+
+# --------------------------------------------------------------------------- #
+# README scraping
+# --------------------------------------------------------------------------- #
+
 def fetch_readme_details(full_name: str) -> dict[str, Any]:
-    """Fetch README.md and extract gallery images and a clean markdown excerpt."""
     readme_text = ""
     used_branch = "HEAD"
     for branch in ("HEAD", "main", "master"):
@@ -229,7 +475,6 @@ def fetch_readme_details(full_name: str) -> dict[str, Any]:
     if not readme_text:
         return {"cover_image": None, "gallery": [], "readme_excerpt": ""}
 
-    # Extract Markdown images ![alt](url) and HTML <img src="url">
     md_images = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", readme_text)
     html_images = re.findall(r'<img[^>]+src=["\']([^"\']+)["\']', readme_text, re.I)
 
@@ -243,7 +488,6 @@ def fetch_readme_details(full_name: str) -> dict[str, Any]:
             if len(gallery) >= 5:
                 break
 
-    # Trim README excerpt for lightweight mobile rendering
     excerpt = readme_text[:3500].strip()
     return {
         "cover_image": gallery[0] if gallery else None,
@@ -293,7 +537,7 @@ def fetch_trending_list(since: str = "daily") -> list[dict[str, Any]]:
         author_avatar = (
             avatar_el["src"]
             if avatar_el and avatar_el.get("src")
-            else f"https://github.com/{owner}.png?size=120"
+            else f"https://github.com/{owner}.png?size=96"
         )
 
         category = classify_repo(language, description, full_name)
@@ -306,6 +550,7 @@ def fetch_trending_list(since: str = "daily") -> list[dict[str, Any]]:
                 "name": name,
                 "url": f"https://github.com/{full_name}",
                 "description": description or "A trending open-source project on GitHub.",
+                "description_zh": None,
                 "language": language,
                 "language_color": language_color,
                 "stars": stars,
@@ -314,39 +559,159 @@ def fetch_trending_list(since: str = "daily") -> list[dict[str, Any]]:
                 "period": since,
                 "category": category,
                 "author_avatar": author_avatar,
+                "avatar_local": None,
                 "cover_image": None,
+                "cover_local": None,
                 "gallery": [],
+                "gallery_local": [],
                 "readme_excerpt": "",
             }
         )
     return items
 
 
-def enrich_with_readmes(
-    all_items_by_period: dict[str, list[dict[str, Any]]]
-) -> dict[str, dict[str, Any]]:
-    unique_names = {
-        item["full_name"]
-        for items in all_items_by_period.values()
-        for item in items
+# --------------------------------------------------------------------------- #
+# Enrichment pipeline
+# --------------------------------------------------------------------------- #
+
+def enrich_and_cache(all_data: dict[str, list[dict[str, Any]]]) -> None:
+    COVERS_DIR.mkdir(parents=True, exist_ok=True)
+    AVATARS_DIR.mkdir(parents=True, exist_ok=True)
+    GALLERY_DIR.mkdir(parents=True, exist_ok=True)
+
+    unique_repos: dict[str, dict[str, Any]] = {}
+    for items in all_data.values():
+        for item in items:
+            unique_repos.setdefault(item["full_name"], item)
+
+    translation_cache = {
+        str(k): str(v)
+        for k, v in _load_json_dict(TRANSLATION_CACHE_PATH).items()
+        if v
     }
-    cache: dict[str, dict[str, Any]] = {}
+    image_cache = _load_json_dict(IMAGE_CACHE_PATH)
+
+    # Phase A: translations (bounded concurrency so the free endpoint won't 429).
+    translations = pretranslate_all(unique_repos, translation_cache)
+    _save_json_dict(TRANSLATION_CACHE_PATH, translation_cache)
+
+    used_files: set[str] = set()
+    used_keys: set[str] = set()
+
+    def process_one(full_name: str, sample: dict[str, Any]) -> dict[str, Any]:
+        readme = fetch_readme_details(full_name)
+
+        avatar_rel = cache_image(
+            image_cache=image_cache,
+            used_files=used_files,
+            used_keys=used_keys,
+            repo=full_name,
+            kind="avatar",
+            src_url=sample.get("author_avatar"),
+            folder="avatars",
+            max_width=AVATAR_SIZE,
+            quality=AVATAR_QUALITY,
+            square_size=AVATAR_SIZE,
+        )
+
+        cover_url = readme.get("cover_image")
+        cover_rel = cache_image(
+            image_cache=image_cache,
+            used_files=used_files,
+            used_keys=used_keys,
+            repo=full_name,
+            kind="cover",
+            src_url=cover_url,
+            folder="covers",
+            max_width=COVER_MAX_WIDTH,
+            quality=COVER_QUALITY,
+        )
+
+        gallery_local: list[str] = []
+        if cover_rel:
+            gallery_local.append(cover_rel)
+        gallery = readme.get("gallery") or []
+        if cover_rel and len(gallery) > 1:
+            for idx, gurl in enumerate(gallery[1 : 1 + MAX_GALLERY_CACHE], start=1):
+                rel = cache_image(
+                    image_cache=image_cache,
+                    used_files=used_files,
+                    used_keys=used_keys,
+                    repo=full_name,
+                    kind=f"gallery{idx}",
+                    src_url=gurl,
+                    folder="gallery",
+                    max_width=GALLERY_MAX_WIDTH,
+                    quality=GALLERY_QUALITY,
+                )
+                if rel:
+                    gallery_local.append(rel)
+
+        return {
+            **readme,
+            "description_zh": translations.get(full_name),
+            "avatar_local": avatar_rel,
+            "cover_local": cover_rel,
+            "gallery_local": gallery_local,
+        }
+
+    # Phase B: README + images in parallel.
+    enriched: dict[str, dict[str, Any]] = {}
     with ThreadPoolExecutor(max_workers=8) as pool:
-        futures = {pool.submit(fetch_readme_details, name): name for name in unique_names}
+        futures = {
+            pool.submit(process_one, name, sample): name
+            for name, sample in unique_repos.items()
+        }
         for fut in as_completed(futures):
             name = futures[fut]
             try:
-                cache[name] = fut.result()
-            except Exception:
-                cache[name] = {"cover_image": None, "gallery": [], "readme_excerpt": ""}
+                enriched[name] = fut.result()
+            except Exception as exc:
+                print(f"  [WARN] enrich failed for {name}: {exc}")
+                enriched[name] = {
+                    "cover_image": None,
+                    "cover_local": None,
+                    "avatar_local": None,
+                    "gallery": [],
+                    "gallery_local": [],
+                    "description_zh": translations.get(name),
+                    "readme_excerpt": "",
+                }
 
-    for items in all_items_by_period.values():
+    for items in all_data.values():
         for item in items:
-            details = cache.get(item["full_name"], {})
-            item["cover_image"] = details.get("cover_image")
-            item["gallery"] = details.get("gallery", [])
-            item["readme_excerpt"] = details.get("readme_excerpt", "")
-    return cache
+            d = enriched.get(item["full_name"], {})
+            item["cover_image"] = d.get("cover_image")
+            item["cover_local"] = d.get("cover_local")
+            item["avatar_local"] = d.get("avatar_local")
+            item["description_zh"] = d.get("description_zh")
+            item["gallery"] = d.get("gallery", [])
+            item["gallery_local"] = d.get("gallery_local", [])
+            item["readme_excerpt"] = d.get("readme_excerpt", "")
+
+    _save_json_dict(IMAGE_CACHE_PATH, image_cache)
+
+    # Prune stale images and cache entries no longer referenced.
+    for folder in (COVERS_DIR, AVATARS_DIR, GALLERY_DIR):
+        for f in folder.glob("*.webp"):
+            rel = f.relative_to(DATA_DIR).as_posix()
+            if rel not in used_files:
+                try:
+                    f.unlink()
+                except OSError:
+                    pass
+    stale_keys = [k for k in image_cache if k not in used_keys]
+    for k in stale_keys:
+        image_cache.pop(k, None)
+    if stale_keys:
+        _save_json_dict(IMAGE_CACHE_PATH, image_cache)
+
+    covers = sum(1 for items in all_data.values() for it in items if it.get("cover_local"))
+    avatars = sum(1 for items in all_data.values() for it in items if it.get("avatar_local"))
+    total_items = sum(len(items) for items in all_data.values())
+    print(
+        f"  Images cached: covers {covers}/{total_items}, avatars {avatars}/{total_items}"
+    )
 
 
 def main() -> None:
@@ -362,8 +727,10 @@ def main() -> None:
         print(f"  -> Found {len(all_data[period])} repositories")
         time.sleep(0.5)
 
-    print("Enriching repositories with README images and excerpts...")
-    enrich_with_readmes(all_data)
+    print("Enriching with README images, WebP compression, and Chinese translations...")
+    if Image is None:
+        print("  [WARN] Pillow not installed; skipping WebP compression.")
+    enrich_and_cache(all_data)
 
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     for period, items in all_data.items():
@@ -377,7 +744,6 @@ def main() -> None:
         out_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
         print(f"Saved {out_path}")
 
-    # Copy daily.json to Flutter assets as offline fallback
     fallback_path = APP_ASSET_DIR / "daily.json"
     fallback_path.write_text(
         (DATA_DIR / "daily.json").read_text(encoding="utf-8"), encoding="utf-8"
