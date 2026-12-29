@@ -418,5 +418,13 @@
   "stablyai/orca|gallery3": {
     "src": "https://raw.githubusercontent.com/stablyai/orca/HEAD/docs/assets/readme-features/chat-or-terminal.poster.jpg",
     "file": "images/gallery/gallery3-03c47eefbe9d-c4149747.webp"
+  },
+  "NousResearch/hermes-agent|cover": {
+    "src": "https://raw.githubusercontent.com/NousResearch/hermes-agent/HEAD/assets/banner.png",
+    "file": "images/covers/cover-2586e7dba2b2-51af157f.webp"
+  },
+  "NousResearch/hermes-agent|gallery1": {
+    "src": "https://raw.githubusercontent.com/NousResearch/hermes-agent/HEAD/assets/google-play-badge.png",
+    "file": "images/gallery/gallery1-2586e7dba2b2-2a218267.webp"
   }
 }
