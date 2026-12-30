@@ -39,5 +39,6 @@
   "cursor/plugins::3007c3718907": "光标插件规范和官方插件",
   "Wan-Video/Wan2.2::5cf51f937be4": "Wan：开放且先进的大规模视频生成模型",
   "unslothai/unsloth::9ff07f3467fe": "在本地运行和训练法学硕士和扩散模型。支持 GGUF、MLX、Qwen4、DeepSeek-V4.1、Gemma 4、FLUX 等。",
-  "mvanhorn/last30days-skill::eefb6e9ee596": "排名第一的代理社交搜索引擎。 AI 代理技能可研究 Reddit、X、YouTube、TikTok、HN、Polymarket 和 15+ 来源中的任何主题。"
+  "mvanhorn/last30days-skill::eefb6e9ee596": "排名第一的代理社交搜索引擎。 AI 代理技能可研究 Reddit、X、YouTube、TikTok、HN、Polymarket 和 15+ 来源中的任何主题。",
+  "shinyobjectz/raea::f9210b3c6e08": "渲染任何引擎：告诉你的人工智能要做什么。 TypeScript 中的视频、动态图形、3D 和游戏，以及 Solid 和 Three.js，在您自己的 GPU 上渲染。 macOS、Linux 和 Windows。"
 }
