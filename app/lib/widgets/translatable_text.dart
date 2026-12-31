@@ -7,7 +7,7 @@ import '../theme/x_theme.dart';
 /// Actions ([pretranslatedText]); otherwise falls back to on-device background
 /// translation via [TranslationService] (e.g. for GitHub Search results).
 ///
-/// A clickable badge toggles between the translation and the original text.
+/// A quiet inline link toggles between the translation and the original text.
 class TranslatableText extends StatefulWidget {
   final String id;
   final String originalText;
@@ -85,7 +85,7 @@ class _TranslatableTextState extends State<TranslatableText> {
     final pre = _usablePretranslation();
 
     if (service == null) {
-      return _buildContent(pre);
+      return _buildContent(context, pre);
     }
 
     return AnimatedBuilder(
@@ -94,12 +94,13 @@ class _TranslatableTextState extends State<TranslatableText> {
         // Pre-baked translation always wins and needs zero network calls.
         final translated =
             pre ?? service.getTranslated(widget.id, widget.originalText);
-        return _buildContent(translated);
+        return _buildContent(context, translated);
       },
     );
   }
 
-  Widget _buildContent(String? translated) {
+  Widget _buildContent(BuildContext context, String? translated) {
+    final xc = XColors(Theme.of(context).brightness == Brightness.dark);
     final hasTranslation = translated != null && translated.isNotEmpty;
     final display =
         (hasTranslation && !_showOriginal) ? translated : widget.originalText;
@@ -107,54 +108,40 @@ class _TranslatableTextState extends State<TranslatableText> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildText(display),
-        if (hasTranslation) ...[
-          const SizedBox(height: 6),
+        _buildText(xc, display),
+        if (hasTranslation)
           GestureDetector(
             onTap: () => setState(() => _showOriginal = !_showOriginal),
             behavior: HitTestBehavior.opaque,
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 8,
-                vertical: 2.5,
-              ),
-              decoration: BoxDecoration(
-                color: _showOriginal
-                    ? XTheme.blue.withValues(alpha: 0.12)
-                    : XTheme.blue.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: XTheme.blue.withValues(alpha: 0.35),
-                  width: 0.7,
-                ),
-              ),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 2),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.translate_rounded,
-                    size: 11.5,
-                    color: XTheme.blue,
+                    size: 12,
+                    color: xc.accent,
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    _showOriginal ? '原文 · 点击看译文' : '已翻译 · 点击看原文',
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
-                      color: XTheme.blue,
+                    _showOriginal ? '查看译文' : '已翻译 · 查看原文',
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 16 / 12,
+                      fontWeight: FontWeight.w500,
+                      color: xc.accent,
                     ),
                   ),
                 ],
               ),
             ),
           ),
-        ],
       ],
     );
   }
 
-  Widget _buildText(String content) {
+  Widget _buildText(XColors xc, String content) {
     final suffix = widget.suffixTags;
     if (suffix == null || suffix.isEmpty) {
       return Text(
@@ -172,11 +159,11 @@ class _TranslatableTextState extends State<TranslatableText> {
       text: TextSpan(
         style: widget.style,
         children: [
-          TextSpan(text: '$content '),
+          TextSpan(text: '$content  '),
           TextSpan(
             text: suffix,
-            style: const TextStyle(
-              color: XTheme.blue,
+            style: TextStyle(
+              color: xc.accent,
               fontWeight: FontWeight.w500,
             ),
           ),

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
@@ -38,13 +39,23 @@ class _DetailPageState extends State<DetailPage> {
       ClipboardData(text: 'git clone ${widget.item.url}.git'),
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        content: const Text('已复制 git clone 命令'),
-      ),
-    );
+    final xc = XColors(Theme.of(context).brightness == Brightness.dark);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: xc.cell,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          content: Text(
+            '已复制 git clone 命令',
+            style: TextStyle(color: xc.textPrimary),
+          ),
+        ),
+      );
   }
 
   Future<void> _openInBrowser() async {
@@ -56,295 +67,354 @@ class _DetailPageState extends State<DetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final xc = XColors(Theme.of(context).brightness == Brightness.dark);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final xc = XColors(isDark);
     final item = widget.item;
     final gallery = ImageUrlHelper.gallerySlides(item);
     final avatarCandidates = ImageUrlHelper.avatarCandidates(item);
     final avatarFallback = Container(
-      color: xc.surface,
+      color: xc.fill,
       alignment: Alignment.center,
-      child: Icon(Icons.code, size: 20, color: xc.textSecondary),
+      child: Icon(Icons.code_rounded, size: 20, color: xc.textSecondary),
     );
     final topInset = MediaQuery.of(context).padding.top;
 
     return Scaffold(
-      body: AmbientBackdrop(
-        child: Stack(
-          children: [
-            ListView(
-              padding: EdgeInsets.fromLTRB(14, topInset + 72, 14, 110),
-              children: [
-                GlassCard(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Hero(
-                            tag: '${widget.heroTagPrefix}avatar_${item.id}',
-                            child: ClipOval(
-                              child: SizedBox(
-                                width: 44,
-                                height: 44,
-                                child: SmartImage(
-                                  urls: avatarCandidates,
-                                  fit: BoxFit.cover,
-                                  memCacheWidth: 112,
-                                  memCacheHeight: 112,
-                                  placeholder: avatarFallback,
-                                  errorWidget: avatarFallback,
-                                ),
+      backgroundColor: xc.bg,
+      body: Stack(
+        children: [
+          ListView(
+            padding: EdgeInsets.fromLTRB(16, topInset + 66, 16, 124),
+            children: [
+              // Summary card
+              SurfaceCard(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Hero(
+                          tag: '${widget.heroTagPrefix}avatar_${item.id}',
+                          child: ClipOval(
+                            child: SizedBox(
+                              width: 52,
+                              height: 52,
+                              child: SmartImage(
+                                urls: avatarCandidates,
+                                fit: BoxFit.cover,
+                                memCacheWidth: 112,
+                                memCacheHeight: 112,
+                                placeholder: avatarFallback,
+                                errorWidget: avatarFallback,
                               ),
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        item.name,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 16.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: xc.textPrimary,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    const Icon(
-                                      Icons.verified_rounded,
-                                      size: 16,
-                                      color: XTheme.blue,
-                                    ),
-                                  ],
-                                ),
-                                Text(
-                                  '@${item.owner}',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: xc.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          ElevatedButton(
-                            onPressed: _openInBrowser,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: XTheme.blue,
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 16),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                            ),
-                            child: const Text(
-                              'GitHub',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      TranslatableText(
-                        id: item.id,
-                        originalText: item.description,
-                        pretranslatedText: item.descriptionZh,
-                        translationService: widget.translationService,
-                        style: TextStyle(
-                          fontSize: 15.5,
-                          height: 1.5,
-                          color: xc.textPrimary,
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        '#${item.category}  #${item.language}',
-                        style: const TextStyle(
-                          color: XTheme.blue,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  height: 25 / 20,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.35,
+                                  color: xc.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '@${item.owner}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: xc.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      if (gallery.isNotEmpty) ...[
-                        const SizedBox(height: 14),
-                        _buildGallery(xc, gallery),
                       ],
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          _statChip(xc, '${item.stars}', 'Stars'),
+                    ),
+                    const SizedBox(height: 16),
+                    TranslatableText(
+                      id: item.id,
+                      originalText: item.description,
+                      pretranslatedText: item.descriptionZh,
+                      translationService: widget.translationService,
+                      style: TextStyle(
+                        fontSize: 16,
+                        height: 1.45,
+                        letterSpacing: -0.1,
+                        color: xc.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Text(
+                          '#${item.category}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: xc.accent,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          '#${item.language}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: xc.accent,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _statTile(
+                            xc,
+                            item.stars >= 1000
+                                ? '${(item.stars / 1000).toStringAsFixed(1)}k'
+                                : '${item.stars}',
+                            'Stars',
+                            color: xc.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _statTile(
+                            xc,
+                            item.forks >= 1000
+                                ? '${(item.forks / 1000).toStringAsFixed(1)}k'
+                                : '${item.forks}',
+                            'Forks',
+                            color: xc.textPrimary,
+                          ),
+                        ),
+                        if (item.starsPeriod > 0) ...[
                           const SizedBox(width: 8),
-                          _statChip(xc, '${item.forks}', 'Forks'),
-                          if (item.starsPeriod > 0) ...[
-                            const SizedBox(width: 8),
-                            _statChip(
+                          Expanded(
+                            child: _statTile(
                               xc,
                               '+${item.starsPeriod}',
-                              'Today',
-                              valueColor: XTheme.green,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                GlassCard(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'README 摘要',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: xc.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      if (item.readmeExcerpt.isNotEmpty)
-                        MarkdownBody(
-                          data: item.readmeExcerpt,
-                          selectable: true,
-                          styleSheet:
-                              MarkdownStyleSheet.fromTheme(Theme.of(context))
-                                  .copyWith(
-                            p: TextStyle(
-                              fontSize: 14,
-                              height: 1.5,
-                              color: xc.textPrimary,
-                            ),
-                            code: TextStyle(
-                              backgroundColor: xc.surface,
-                              color: XTheme.blue,
-                              fontSize: 13,
+                              '今日新增',
+                              color: xc.green,
                             ),
                           ),
-                          onTapLink: (_, href, __) {
-                            if (href != null) {
-                              launchUrl(
-                                Uri.parse(href),
-                                mode: LaunchMode.externalApplication,
-                              );
-                            }
-                          },
-                        )
-                      else
-                        Text(
-                          '暂无 README 内容，可点击上方按钮前往 GitHub 查看完整文档。',
-                          style: TextStyle(color: xc.textSecondary),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            // Floating frosted top navigation bar
-            Positioned(
-              top: topInset + 8,
-              left: 14,
-              right: 14,
-              child: GlassPanel(
-                blur: 20,
-                borderRadius: BorderRadius.circular(22),
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                child: Row(
-                  children: [
-                    IconButton(
-                      icon: Icon(Icons.arrow_back_ios_new_rounded,
-                          size: 19, color: xc.textPrimary),
-                      onPressed: () => Navigator.of(context).pop(),
+                        ],
+                      ],
                     ),
-                    Expanded(
-                      child: Text(
-                        item.fullName,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w700,
-                          color: xc.textPrimary,
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: FilledButton(
+                        onPressed: _openInBrowser,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: xc.accent,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              '在 GitHub 打开',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            SizedBox(width: 6),
+                            Icon(Icons.open_in_new_rounded, size: 17),
+                          ],
                         ),
                       ),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.open_in_new_rounded,
-                          size: 20, color: xc.textPrimary),
-                      onPressed: _openInBrowser,
                     ),
                   ],
                 ),
               ),
+              if (gallery.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                SurfaceCard(
+                  padding: const EdgeInsets.all(12),
+                  child: _buildGallery(xc, gallery),
+                ),
+              ],
+              const SizedBox(height: 12),
+              SurfaceCard(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'README',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.2,
+                        color: xc.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (item.readmeExcerpt.isNotEmpty)
+                      MarkdownBody(
+                        data: item.readmeExcerpt,
+                        selectable: true,
+                        styleSheet:
+                            MarkdownStyleSheet.fromTheme(Theme.of(context))
+                                .copyWith(
+                          p: TextStyle(
+                            fontSize: 15,
+                            height: 1.5,
+                            color: xc.textPrimary,
+                          ),
+                          h1: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.3,
+                            color: xc.textPrimary,
+                          ),
+                          h2: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: xc.textPrimary,
+                          ),
+                          h3: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: xc.textPrimary,
+                          ),
+                          code: TextStyle(
+                            backgroundColor: xc.fill,
+                            color: xc.accent,
+                            fontSize: 13,
+                          ),
+                          a: TextStyle(
+                            color: xc.accent,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        onTapLink: (_, href, __) {
+                          if (href != null) {
+                            launchUrl(
+                              Uri.parse(href),
+                              mode: LaunchMode.externalApplication,
+                            );
+                          }
+                        },
+                      )
+                    else
+                      Text(
+                        '暂无 README 内容，可点击上方按钮前往 GitHub 查看完整文档。',
+                        style: TextStyle(fontSize: 15, color: xc.textSecondary),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          // Floating translucent top navigation bar (functional layer).
+          Positioned(
+            top: topInset + 6,
+            left: 14,
+            right: 14,
+            child: GlassPanel(
+              borderRadius: BorderRadius.circular(22),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: '返回',
+                    icon: Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      size: 18,
+                      color: xc.textPrimary,
+                    ),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                  Expanded(
+                    child: Text(
+                      item.fullName,
+                      textAlign: TextAlign.center,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.2,
+                        color: xc.textPrimary,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: '在 GitHub 打开',
+                    icon: Icon(
+                      Icons.open_in_new_rounded,
+                      size: 19,
+                      color: xc.textPrimary,
+                    ),
+                    onPressed: _openInBrowser,
+                  ),
+                ],
+              ),
             ),
-            // Floating frosted bottom action bar
-            Positioned(
-              bottom: 18,
-              left: 24,
-              right: 24,
+          ),
+          // Floating translucent bottom action bar (functional layer).
+          Positioned(
+            bottom: 16,
+            left: 20,
+            right: 20,
+            child: SafeArea(
+              top: false,
               child: AnimatedBuilder(
                 animation: widget.bookmarkService,
                 builder: (context, _) {
                   final bookmarked =
                       widget.bookmarkService.isBookmarked(item.id);
                   return GlassPanel(
-                    blur: 22,
                     borderRadius: BorderRadius.circular(28),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8,
+                      horizontal: 8,
+                      vertical: 6,
                     ),
                     child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
-                        TextButton.icon(
-                          onPressed: () =>
-                              widget.bookmarkService.toggleBookmark(item),
-                          icon: Icon(
-                            bookmarked
+                        Expanded(
+                          child: _barAction(
+                            icon: bookmarked
                                 ? Icons.favorite_rounded
                                 : Icons.favorite_border_rounded,
-                            color: bookmarked ? XTheme.pink : xc.textPrimary,
-                            size: 20,
-                          ),
-                          label: Text(
-                            bookmarked ? '已收藏' : '收藏',
-                            style: TextStyle(
-                              color: bookmarked ? XTheme.pink : xc.textPrimary,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            label: bookmarked ? '已收藏' : '收藏',
+                            color: bookmarked ? xc.red : xc.textPrimary,
+                            onTap: () =>
+                                widget.bookmarkService.toggleBookmark(item),
                           ),
                         ),
                         Container(
-                          width: 1,
-                          height: 20,
-                          color: xc.border,
+                          width: 0.5,
+                          height: 22,
+                          color: xc.separator,
                         ),
-                        TextButton.icon(
-                          onPressed: _copyCloneCommand,
-                          icon: Icon(
-                            Icons.copy_rounded,
+                        Expanded(
+                          child: _barAction(
+                            icon: Icons.copy_rounded,
+                            label: '复制 Clone',
                             color: xc.textPrimary,
-                            size: 18,
-                          ),
-                          label: Text(
-                            '复制 Clone',
-                            style: TextStyle(
-                              color: xc.textPrimary,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            onTap: _copyCloneCommand,
                           ),
                         ),
                       ],
@@ -353,42 +423,79 @@ class _DetailPageState extends State<DetailPage> {
                 },
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _barAction({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: SizedBox(
+        height: 44,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 19, color: color),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                color: color,
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _statChip(
+  Widget _statTile(
     XColors xc,
     String value,
     String label, {
-    Color? valueColor,
+    required Color color,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
-        color: xc.surface,
+        color: xc.fill.withValues(alpha: xc.isDark ? 0.55 : 0.65),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: xc.border, width: 0.8),
       ),
-      child: RichText(
-        text: TextSpan(
-          children: [
-            TextSpan(
-              text: '$value ',
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-                color: valueColor ?? xc.textPrimary,
-              ),
+      child: Column(
+        children: [
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 17,
+              height: 22 / 17,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.2,
+              color: color,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
-            TextSpan(
-              text: label,
-              style: TextStyle(fontSize: 12, color: xc.textSecondary),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              height: 16 / 12,
+              color: xc.textSecondary,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -399,9 +506,8 @@ class _DetailPageState extends State<DetailPage> {
         Container(
           height: 210,
           decoration: BoxDecoration(
-            color: xc.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: xc.glassBorder, width: 1),
+            color: xc.fill.withValues(alpha: xc.isDark ? 0.4 : 0.5),
+            borderRadius: BorderRadius.circular(14),
           ),
           clipBehavior: Clip.antiAlias,
           child: PageView.builder(
@@ -412,17 +518,17 @@ class _DetailPageState extends State<DetailPage> {
                 urls: gallery[index],
                 fit: BoxFit.contain,
                 memCacheWidth: 1080,
-                placeholder: const Center(
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: XTheme.blue,
+                placeholder: Center(
+                  child: CupertinoActivityIndicator(
+                    radius: 11,
+                    color: xc.textSecondary,
                   ),
                 ),
                 errorWidget: Center(
                   child: Icon(
                     Icons.broken_image_outlined,
-                    size: 36,
-                    color: xc.textSecondary,
+                    size: 34,
+                    color: xc.textTertiary,
                   ),
                 ),
               );
@@ -431,18 +537,19 @@ class _DetailPageState extends State<DetailPage> {
         ),
         if (gallery.length > 1)
           Padding(
-            padding: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.only(top: 10, bottom: 2),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: List.generate(gallery.length, (i) {
                 final active = i == _currentSlide;
                 return AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  width: active ? 16 : 6,
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  width: active ? 18 : 6,
                   height: 6,
                   margin: const EdgeInsets.symmetric(horizontal: 3),
                   decoration: BoxDecoration(
-                    color: active ? XTheme.blue : xc.border,
+                    color: active ? xc.accent : xc.textTertiary,
                     borderRadius: BorderRadius.circular(3),
                   ),
                 );

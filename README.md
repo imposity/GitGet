@@ -20,6 +20,17 @@ App 端读取的 JSON 字段：
 | `gallery_local` | 预压缩的画廊图路径列表（详情页轮播优先使用） |
 | `cover_image` / `gallery` / `author_avatar` | 原始远程地址，作为 CDN 失败时的兜底 |
 
+## 界面设计：Apple HIG 风格
+
+整体视觉参考 `apple-design`（Apple Human Interface Guidelines）skill 重设计，核心规则：
+
+- **两层结构**：内容层使用不透明分组背景（浅色 `#F2F2F7` / 深色 `#000000`）与纯色卡片（`#FFFFFF` / `#1C1C1E`），不再使用渐变光晕或卡片毛玻璃；玻璃模糊（`GlassPanel`）只用于底部 Tab 栏、顶部导航条、底部操作栏等悬浮功能层。
+- **语义色**：系统蓝 `#007AFF`（深色 `#0A84FF`）作为唯一强调色（链接、选中 Tab、主按钮）；系统绿 `#34C759` 表示增长，橙色表示 Stars，红色表示收藏；文字与分隔线使用 iOS 的 label / secondaryLabel / tertiaryLabel / separator 层级。
+- **字体阶梯**：遵循 iOS Dynamic Type：Large Title 34、Title 20、Headline 17、Body 15~16、Footnote 13、Caption 12，数字使用 tabular figures。
+- **组件**：大标题滚动收起（`SliverAppBar.large`）、iOS 分段控件（今日/本周/本月）、圆角搜索框、inset grouped 榜单列表、16:9 圆角封面、44pt 触控目标。
+- **外观**：跟随系统深浅色（`ThemeMode.system`），页面转场使用 iOS 风格的横向滑动与侧滑返回。
+- **信息层级**：去掉原「认证徽章」等装饰性元素；翻译切换改为轻量文字链接；每屏只保留一个主操作按钮。
+
 ## 目录结构
 
 ```text

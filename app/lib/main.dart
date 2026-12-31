@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'pages/bookmarks_page.dart';
 import 'pages/discover_page.dart';
@@ -26,7 +27,6 @@ class _GitGetAppState extends State<GitGetApp> {
   final BookmarkService _bookmarkService = BookmarkService();
   final TranslationService _translationService = TranslationService();
   int _currentIndex = 0;
-  bool _isDark = true;
 
   @override
   void initState() {
@@ -37,105 +37,141 @@ class _GitGetAppState extends State<GitGetApp> {
 
   @override
   Widget build(BuildContext context) {
-    final xc = XColors(_isDark);
-    final pages = [
-      DiscoverPage(
-        repoService: _repoService,
-        bookmarkService: _bookmarkService,
-        translationService: _translationService,
-        onToggleTheme: () => setState(() => _isDark = !_isDark),
-      ),
-      RankingPage(
-        repoService: _repoService,
-        bookmarkService: _bookmarkService,
-        translationService: _translationService,
-      ),
-      BookmarksPage(
-        bookmarkService: _bookmarkService,
-        translationService: _translationService,
-      ),
-    ];
-
     return MaterialApp(
       title: 'GitGet',
       debugShowCheckedModeBanner: false,
       theme: XTheme.light(),
       darkTheme: XTheme.dark(),
-      themeMode: _isDark ? ThemeMode.dark : ThemeMode.light,
-      home: Scaffold(
-        extendBody: true,
-        body: AmbientBackdrop(
-          child: Stack(
-            children: [
-              IndexedStack(
-                index: _currentIndex,
-                children: pages,
-              ),
-              Positioned(
-                bottom: 18,
-                left: 44,
-                right: 44,
-                child: GlassPanel(
-                  blur: 22,
-                  borderRadius: BorderRadius.circular(32),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
+      // Follow the system appearance, like a native iOS app.
+      themeMode: ThemeMode.system,
+      home: Builder(
+        builder: (context) {
+          final isDark = Theme.of(context).brightness == Brightness.dark;
+          final xc = XColors(isDark);
+          final pages = [
+            DiscoverPage(
+              repoService: _repoService,
+              bookmarkService: _bookmarkService,
+              translationService: _translationService,
+            ),
+            RankingPage(
+              repoService: _repoService,
+              bookmarkService: _bookmarkService,
+              translationService: _translationService,
+            ),
+            BookmarksPage(
+              bookmarkService: _bookmarkService,
+              translationService: _translationService,
+            ),
+          ];
+
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: (isDark
+                    ? SystemUiOverlayStyle.light
+                    : SystemUiOverlayStyle.dark)
+                .copyWith(
+              statusBarColor: Colors.transparent,
+              systemNavigationBarColor: xc.bg,
+            ),
+            child: Scaffold(
+              backgroundColor: xc.bg,
+              extendBody: true,
+              body: Stack(
+                children: [
+                  IndexedStack(
+                    index: _currentIndex,
+                    children: pages,
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      _navItem(
-                        xc: xc,
-                        index: 0,
-                        icon: Icons.home_outlined,
-                        activeIcon: Icons.home_rounded,
+                  // Floating translucent tab bar (functional layer only).
+                  Positioned(
+                    left: 20,
+                    right: 20,
+                    bottom: 10,
+                    child: SafeArea(
+                      top: false,
+                      child: GlassPanel(
+                        borderRadius: BorderRadius.circular(28),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 6,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _tabItem(
+                                xc: xc,
+                                index: 0,
+                                icon: Icons.explore_outlined,
+                                activeIcon: Icons.explore,
+                                label: '发现',
+                              ),
+                            ),
+                            Expanded(
+                              child: _tabItem(
+                                xc: xc,
+                                index: 1,
+                                icon: Icons.leaderboard_outlined,
+                                activeIcon: Icons.leaderboard_rounded,
+                                label: '趋势',
+                              ),
+                            ),
+                            Expanded(
+                              child: _tabItem(
+                                xc: xc,
+                                index: 2,
+                                icon: Icons.bookmark_border_rounded,
+                                activeIcon: Icons.bookmark_rounded,
+                                label: '收藏',
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      _navItem(
-                        xc: xc,
-                        index: 1,
-                        icon: Icons.local_fire_department_outlined,
-                        activeIcon: Icons.local_fire_department_rounded,
-                      ),
-                      _navItem(
-                        xc: xc,
-                        index: 2,
-                        icon: Icons.bookmark_border_rounded,
-                        activeIcon: Icons.bookmark_rounded,
-                      ),
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }
 
-  Widget _navItem({
+  Widget _tabItem({
     required XColors xc,
     required int index,
     required IconData icon,
     required IconData activeIcon,
+    required String label,
   }) {
     final active = _currentIndex == index;
-    return GestureDetector(
-      onTap: () => setState(() => _currentIndex = index),
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-        decoration: BoxDecoration(
-          color:
-              active ? XTheme.blue.withValues(alpha: 0.20) : Colors.transparent,
-          borderRadius: BorderRadius.circular(24),
-        ),
-        child: Icon(
-          active ? activeIcon : icon,
-          size: 24,
-          color: active ? XTheme.blue : xc.textSecondary,
+    final color = active ? xc.accent : xc.textSecondary;
+    return Semantics(
+      button: true,
+      selected: active,
+      label: label,
+      child: GestureDetector(
+        onTap: () => setState(() => _currentIndex = index),
+        behavior: HitTestBehavior.opaque,
+        child: SizedBox(
+          height: 50,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(active ? activeIcon : icon, size: 24, color: color),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  height: 13 / 10.5,
+                  fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

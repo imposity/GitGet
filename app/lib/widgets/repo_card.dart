@@ -20,7 +20,8 @@ Color parseHexColor(String hex, {Color fallback = XTheme.blue}) {
   return fallback;
 }
 
-/// Frosted Glass X-style Timeline Post Card for a GitHub repository.
+/// Apple-style feed card: solid surface, soft shadow, clear typographic
+/// hierarchy (headline name → body description → caption metrics).
 class RepoCard extends StatelessWidget {
   final RepoItem item;
   final bool isBookmarked;
@@ -50,226 +51,156 @@ class RepoCard extends StatelessWidget {
     final avatarCandidates = ImageUrlHelper.avatarCandidates(item);
     final hasImage = coverCandidates.isNotEmpty;
     final avatarFallback = Container(
-      color: xc.surface,
+      color: xc.fill,
       alignment: Alignment.center,
-      child: Icon(Icons.code, size: 18, color: xc.textSecondary),
+      child: Icon(Icons.code_rounded, size: 18, color: xc.textSecondary),
     );
 
-    return GlassCard(
+    return SurfaceCard(
       onTap: onTap,
-      margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
-      child: Row(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+      padding: const EdgeInsets.all(16),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Circular author avatar with subtle glowing ring
-          Container(
-            padding: const EdgeInsets.all(1.5),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                colors: [
-                  langColor.withValues(alpha: 0.9),
-                  XTheme.blue.withValues(alpha: 0.6),
-                ],
-              ),
-            ),
-            child: Hero(
-              tag: '${heroTagPrefix}avatar_${item.id}',
-              child: ClipOval(
-                child: SizedBox(
-                  width: 38,
-                  height: 38,
-                  child: SmartImage(
-                    urls: avatarCandidates,
-                    fit: BoxFit.cover,
-                    memCacheWidth: 96,
-                    memCacheHeight: 96,
-                    placeholder: avatarFallback,
-                    errorWidget: avatarFallback,
+          Row(
+            children: [
+              Hero(
+                tag: '${heroTagPrefix}avatar_${item.id}',
+                child: ClipOval(
+                  child: SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: SmartImage(
+                      urls: avatarCandidates,
+                      fit: BoxFit.cover,
+                      memCacheWidth: 96,
+                      memCacheHeight: 96,
+                      placeholder: avatarFallback,
+                      errorWidget: avatarFallback,
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Header: repo name + verified + @owner + +★ pill
-                Row(
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Flexible(
-                      child: Text(
-                        item.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.2,
-                          color: xc.textPrimary,
-                        ),
+                    Text(
+                      item.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 17,
+                        height: 22 / 17,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.25,
+                        color: xc.textPrimary,
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    const Icon(Icons.verified_rounded,
-                        size: 15, color: XTheme.blue),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      child: Text(
-                        '@${item.owner}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: xc.textSecondary,
-                        ),
+                    const SizedBox(height: 1),
+                    Text(
+                      '@${item.owner}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 18 / 13,
+                        color: xc.textSecondary,
                       ),
                     ),
-                    if (item.starsPeriod > 0) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: XTheme.green.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: XTheme.green.withValues(alpha: 0.35),
-                            width: 0.8,
-                          ),
-                        ),
-                        child: Text(
-                          '+${item.starsPeriod} ★',
-                          style: const TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            color: XTheme.green,
-                          ),
-                        ),
-                      ),
-                    ],
                   ],
                 ),
-                const SizedBox(height: 6),
-                // Description + hashtags (auto-translated with toggleable badge)
-                TranslatableText(
-                  id: item.id,
-                  originalText: item.description,
-                  pretranslatedText: item.descriptionZh,
-                  translationService: translationService,
-                  maxLines: 4,
-                  suffixTags: '#${item.category} #${item.language}',
+              ),
+              if (item.starsPeriod > 0) ...[
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.arrow_upward_rounded,
+                  size: 12,
+                  color: xc.green,
+                ),
+                const SizedBox(width: 1),
+                Text(
+                  '${item.starsPeriod}',
                   style: TextStyle(
-                    fontSize: 14,
-                    height: 1.45,
-                    color: xc.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: xc.green,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
-                ),
-                const SizedBox(height: 10),
-                if (hasImage)
-                  _buildMediaBox(xc, langColor, coverCandidates)
-                else
-                  _buildQuoteRepoCard(xc, langColor),
-                const SizedBox(height: 10),
-                // Action row
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    _actionPill(
-                      icon: Icons.star_rounded,
-                      label: item.formattedStars,
-                      color: const Color(0xFFF59E0B),
-                      textColor: xc.textSecondary,
-                    ),
-                    _actionPill(
-                      icon: Icons.call_split_rounded,
-                      label: _formatCount(item.forks),
-                      color: xc.textSecondary,
-                      textColor: xc.textSecondary,
-                    ),
-                    InkWell(
-                      onTap: onBookmarkTap,
-                      borderRadius: BorderRadius.circular(14),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isBookmarked
-                              ? XTheme.pink.withValues(alpha: 0.16)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              isBookmarked
-                                  ? Icons.favorite_rounded
-                                  : Icons.favorite_border_rounded,
-                              size: 16,
-                              color:
-                                  isBookmarked ? XTheme.pink : xc.textSecondary,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              isBookmarked ? '已收藏' : '收藏',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: isBookmarked
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
-                                color: isBookmarked
-                                    ? XTheme.pink
-                                    : xc.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    InkWell(
-                      onTap: () async {
-                        await Clipboard.setData(
-                          ClipboardData(text: 'git clone ${item.url}.git'),
-                        );
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              behavior: SnackBarBehavior.floating,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              content: const Text('已复制 git clone 命令'),
-                              duration: const Duration(seconds: 1),
-                            ),
-                          );
-                        }
-                      },
-                      borderRadius: BorderRadius.circular(14),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 4,
-                        ),
-                        child: Icon(
-                          Icons.ios_share_rounded,
-                          size: 16,
-                          color: xc.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
                 ),
               ],
+            ],
+          ),
+          const SizedBox(height: 12),
+          TranslatableText(
+            id: item.id,
+            originalText: item.description,
+            pretranslatedText: item.descriptionZh,
+            translationService: translationService,
+            maxLines: 4,
+            suffixTags: '#${item.category}  #${item.language}',
+            style: TextStyle(
+              fontSize: 15,
+              height: 1.42,
+              letterSpacing: -0.1,
+              color: xc.textPrimary,
             ),
+          ),
+          const SizedBox(height: 12),
+          if (hasImage)
+            _buildMediaBox(xc, langColor, coverCandidates)
+          else
+            _buildQuoteRepoCard(xc, langColor),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              _metric(xc, Icons.star_rounded, item.formattedStars, xc.orange),
+              const SizedBox(width: 16),
+              _metric(
+                xc,
+                Icons.call_split_rounded,
+                _formatCount(item.forks),
+                xc.textSecondary,
+              ),
+              const Spacer(),
+              _iconAction(
+                icon: isBookmarked
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_border_rounded,
+                color: isBookmarked ? xc.red : xc.textSecondary,
+                semanticLabel: isBookmarked ? '取消收藏' : '收藏',
+                onTap: onBookmarkTap,
+              ),
+              const SizedBox(width: 2),
+              _iconAction(
+                icon: Icons.ios_share_rounded,
+                color: xc.textSecondary,
+                semanticLabel: '复制 clone 命令',
+                onTap: () async {
+                  await Clipboard.setData(
+                    ClipboardData(text: 'git clone ${item.url}.git'),
+                  );
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        behavior: SnackBarBehavior.floating,
+                        backgroundColor: xc.cell,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        content: Text(
+                          '已复制 git clone 命令',
+                          style: TextStyle(color: xc.textPrimary),
+                        ),
+                        duration: const Duration(seconds: 1),
+                      ),
+                    );
+                  }
+                },
+              ),
+            ],
           ),
         ],
       ),
@@ -280,7 +211,7 @@ class RepoCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: xc.glassBorder, width: 0.9),
+        border: Border.all(color: xc.hairline, width: 0.5),
       ),
       clipBehavior: Clip.antiAlias,
       child: AspectRatio(
@@ -289,7 +220,7 @@ class RepoCard extends StatelessWidget {
           urls: imageUrls,
           fit: BoxFit.cover,
           memCacheWidth: 720,
-          placeholder: Container(color: xc.surface),
+          placeholder: Container(color: xc.fill),
           errorWidget: _buildQuoteRepoCard(xc, langColor),
         ),
       ),
@@ -299,31 +230,19 @@ class RepoCard extends StatelessWidget {
   Widget _buildQuoteRepoCard(XColors xc, Color langColor) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            langColor.withValues(alpha: 0.16),
-            xc.surface,
-          ],
-        ),
+        color: xc.fill.withValues(alpha: xc.isDark ? 0.55 : 0.6),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: xc.glassBorder, width: 0.9),
       ),
       child: Row(
         children: [
           Container(
-            width: 10,
-            height: 10,
+            width: 8,
+            height: 8,
             decoration: BoxDecoration(
               color: langColor,
               shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: langColor.withValues(alpha: 0.6),
-                  blurRadius: 8,
-                ),
-              ],
             ),
           ),
           const SizedBox(width: 10),
@@ -333,26 +252,20 @@ class RepoCard extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 13.5,
+                fontSize: 14,
                 fontWeight: FontWeight.w600,
+                letterSpacing: -0.15,
                 color: xc.textPrimary,
               ),
             ),
           ),
           const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-            decoration: BoxDecoration(
-              color: xc.surface,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              item.language,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: xc.textSecondary,
-              ),
+          Text(
+            item.language,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: xc.textSecondary,
             ),
           ),
         ],
@@ -360,26 +273,43 @@ class RepoCard extends StatelessWidget {
     );
   }
 
-  Widget _actionPill({
-    required IconData icon,
-    required String label,
-    required Color color,
-    required Color textColor,
-  }) {
+  Widget _metric(XColors xc, IconData icon, String label, Color color) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 16, color: color),
+        Icon(icon, size: 15, color: color),
         const SizedBox(width: 4),
         Text(
           label,
           style: TextStyle(
-            fontSize: 12,
+            fontSize: 13,
             fontWeight: FontWeight.w500,
-            color: textColor,
+            color: xc.textSecondary,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ],
+    );
+  }
+
+  Widget _iconAction({
+    required IconData icon,
+    required Color color,
+    required String semanticLabel,
+    required VoidCallback onTap,
+  }) {
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Icon(icon, size: 19, color: color),
+        ),
+      ),
     );
   }
 
