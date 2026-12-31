@@ -21,11 +21,14 @@ import io
 import json
 import re
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from urllib.parse import urljoin
+
+from readme_translator import has_prose, protect, restore, split_prose_run
 
 import requests
 from bs4 import BeautifulSoup
@@ -44,6 +47,9 @@ AVATARS_DIR = IMAGES_DIR / "avatars"
 GALLERY_DIR = IMAGES_DIR / "gallery"
 TRANSLATION_CACHE_PATH = DATA_DIR / "translation_cache.json"
 IMAGE_CACHE_PATH = DATA_DIR / "image_cache.json"
+HISTORY_PATH = DATA_DIR / "history.json"
+HISTORY_KEEP_DAYS = 21
+README_CHUNK_CHARS = 1500
 APP_ASSET_DIR = BASE_DIR / "app" / "assets" / "data"
 
 # Max extra gallery images cached beyond the cover (cover is gallery[0]).
@@ -260,7 +266,9 @@ def translate_to_zh(text: str) -> str | None:
     except Exception:
         pass
 
-    # 2. MyMemory fallback
+    # 2. MyMemory fallback (its free endpoint accepts at most 500 bytes)
+    if len(cleaned.encode("utf-8")) > 450:
+        return None
     try:
         resp = requests.get(
             "https://api.mymemory.translated.net/get",
@@ -337,6 +345,199 @@ def pretranslate_all(
     ok = sum(1 for v in results.values() if v)
     print(f"  Translations ready: {ok}/{len(results)} (failed ones fall back to original)")
     return results
+
+
+def translate_markdown_to_zh(markdown: str) -> str | None:
+    """Translates prose inside Markdown while protecting code/links/HTML."""
+    cleaned = (markdown or "").strip()
+    if not cleaned or is_mostly_chinese(cleaned):
+        return None
+
+    encoded, tokens = protect(cleaned)
+    blocks = re.split(r"\n{2,}", encoded)
+    output: list[str] = []
+    translated_any = False
+    index = 0
+    while index < len(blocks):
+        prose = has_prose(blocks[index])
+        run: list[str] = []
+        while index < len(blocks) and has_prose(blocks[index]) == prose:
+            run.append(blocks[index])
+            index += 1
+        joined = "\n\n".join(run)
+        if not prose:
+            output.append(joined)
+            continue
+        translated_chunks: list[str] = []
+        for chunk in split_prose_run(joined, README_CHUNK_CHARS):
+            zh = translate_with_retry(chunk, attempts=2)
+            if not zh:
+                return None
+            translated_chunks.append(zh.strip())
+        output.append("\n\n".join(translated_chunks))
+        translated_any = True
+
+    if not translated_any:
+        return None
+    restored = restore("\n\n".join(output), tokens)
+    if not restored:
+        return None
+    restored = restored.strip()
+    if not restored or restored == cleaned:
+        return None
+    return restored
+
+
+def pretranslate_readmes(
+    all_data: dict[str, list[dict[str, Any]]],
+    translation_cache: dict[str, str],
+) -> dict[str, str | None]:
+    """Translates README excerpts into `readme_zh` with incremental caching."""
+    unique: dict[str, str] = {}
+    for items in all_data.values():
+        for item in items:
+            name = item["full_name"]
+            readme = (item.get("readme_excerpt") or "").strip()
+            if readme and name not in unique:
+                unique[name] = readme
+
+    results: dict[str, str | None] = {}
+    pending: list[tuple[str, str, str]] = []
+    for name, readme in unique.items():
+        if is_mostly_chinese(readme):
+            results[name] = None
+            continue
+        key = f"readme::{name}::{short_hash(readme)}"
+        cached = translation_cache.get(key)
+        if cached:
+            results[name] = cached
+            continue
+        pending.append((name, readme, key))
+
+    print(
+        f"  README translations: {len(unique)} repos, "
+        f"{len(results)} cached/native, {len(pending)} to translate"
+    )
+    if pending:
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            futures = {
+                pool.submit(translate_markdown_to_zh, readme): (name, key)
+                for name, readme, key in pending
+            }
+            for fut in as_completed(futures):
+                name, key = futures[fut]
+                try:
+                    zh = fut.result()
+                except Exception:
+                    zh = None
+                results[name] = zh
+                if zh:
+                    translation_cache[key] = zh
+    ok = sum(1 for v in results.values() if v)
+    print(f"  README translations ready: {ok}/{len(results)}")
+    return results
+
+
+# --------------------------------------------------------------------------- #
+# History, growth metrics and hot keywords
+# --------------------------------------------------------------------------- #
+
+
+def update_history_and_growth(all_data: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
+    """Appends today's snapshot and computes streak / 7-day star growth."""
+    raw = _load_json_dict(HISTORY_PATH)
+    daily_dates: dict[str, list[str]] = (
+        dict(raw.get("daily")) if isinstance(raw.get("daily"), dict) else {}
+    )
+    stars_dates: dict[str, dict[str, int]] = (
+        dict(raw.get("stars")) if isinstance(raw.get("stars"), dict) else {}
+    )
+
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    daily_dates[today] = [it["full_name"] for it in all_data.get("daily", [])]
+    star_map: dict[str, int] = {}
+    for items in all_data.values():
+        for it in items:
+            star_map[it["full_name"]] = int(it.get("stars") or 0)
+    stars_dates[today] = star_map
+
+    for mapping in (daily_dates, stars_dates):
+        for stale in sorted(mapping.keys())[:-HISTORY_KEEP_DAYS]:
+            mapping.pop(stale, None)
+
+    history = {"daily": daily_dates, "stars": stars_dates}
+    _save_json_dict(HISTORY_PATH, history)
+
+    dates_sorted = sorted(stars_dates.keys())
+    today_dt = datetime.strptime(today, "%Y-%m-%d")
+    target7 = (today_dt - timedelta(days=7)).strftime("%Y-%m-%d")
+    snapshot_7: dict[str, int] | None = None
+    for date_key in reversed(dates_sorted):
+        if date_key <= target7:
+            snapshot_7 = stars_dates[date_key]
+            break
+
+    for period, items in all_data.items():
+        for it in items:
+            name = it["full_name"]
+            streak = 0
+            cursor = today_dt
+            while True:
+                day_key = cursor.strftime("%Y-%m-%d")
+                names = daily_dates.get(day_key)
+                if names and name in names:
+                    streak += 1
+                    cursor -= timedelta(days=1)
+                else:
+                    break
+            it["streak_days"] = streak if period == "daily" else None
+            old_stars = snapshot_7.get(name) if snapshot_7 else None
+            if old_stars is None:
+                it["star_growth_7d"] = None
+            else:
+                it["star_growth_7d"] = max(0, int(it.get("stars") or 0) - int(old_stars))
+
+    print(
+        f"  History: {len(daily_dates)} daily snapshots, "
+        f"7d growth baseline {'available' if snapshot_7 else 'pending'}"
+    )
+    return history
+
+
+def compute_hot_keywords(all_data: dict[str, list[dict[str, Any]]], limit: int = 8) -> list[str]:
+    """Derives search suggestions from trending languages and topics."""
+    language_counts: Counter[str] = Counter()
+    corpus_parts: list[str] = []
+    for items in all_data.values():
+        for it in items:
+            language = (it.get("language") or "").strip()
+            if language and language.lower() != "unknown":
+                language_counts[language] += 1
+            corpus_parts.append(
+                f"{it.get('full_name') or ''} {it.get('description') or ''}"
+            )
+    corpus = " ".join(corpus_parts).lower()
+    keywords: list[str] = [lang for lang, _ in language_counts.most_common(5)]
+    seen_lower = {k.lower() for k in keywords}
+    for candidate in (
+        "ai",
+        "llm",
+        "agent",
+        "cli",
+        "self-hosted",
+        "automation",
+        "docker",
+        "react",
+        "rust",
+        "mcp",
+    ):
+        if len(keywords) >= limit:
+            break
+        pattern = rf"\b{re.escape(candidate)}\b"
+        if re.search(pattern, corpus) and candidate not in seen_lower:
+            keywords.append(candidate)
+            seen_lower.add(candidate)
+    return keywords[:limit]
 
 
 # --------------------------------------------------------------------------- #
@@ -676,6 +877,7 @@ def enrich_and_cache(all_data: dict[str, list[dict[str, Any]]]) -> None:
                     "gallery_local": [],
                     "description_zh": translations.get(name),
                     "readme_excerpt": "",
+                    "readme_zh": None,
                 }
 
     for items in all_data.values():
@@ -688,6 +890,13 @@ def enrich_and_cache(all_data: dict[str, list[dict[str, Any]]]) -> None:
             item["gallery"] = d.get("gallery", [])
             item["gallery_local"] = d.get("gallery_local", [])
             item["readme_excerpt"] = d.get("readme_excerpt", "")
+
+    # Phase C: pre-translate README excerpts so the app shows Chinese instantly.
+    readme_translations = pretranslate_readmes(all_data, translation_cache)
+    _save_json_dict(TRANSLATION_CACHE_PATH, translation_cache)
+    for items in all_data.values():
+        for item in items:
+            item["readme_zh"] = readme_translations.get(item["full_name"])
 
     _save_json_dict(IMAGE_CACHE_PATH, image_cache)
 
@@ -731,6 +940,7 @@ def main() -> None:
     if Image is None:
         print("  [WARN] Pillow not installed; skipping WebP compression.")
     enrich_and_cache(all_data)
+    history = update_history_and_growth(all_data)
 
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     for period, items in all_data.items():
@@ -752,6 +962,8 @@ def main() -> None:
     meta = {
         "updated_at": now_iso,
         "counts": {p: len(all_data[p]) for p in periods},
+        "hot_keywords": compute_hot_keywords(all_data),
+        "history_days": len(history.get("daily", {})),
     }
     (DATA_DIR / "meta.json").write_text(
         json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8"
