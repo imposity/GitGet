@@ -1,8 +1,19 @@
 {
-  "updated_at": "2026-12-31T07:34:23Z",
+  "updated_at": "2026-12-31T08:10:11Z",
   "counts": {
     "daily": 16,
     "weekly": 13,
     "monthly": 23
-  }
+  },
+  "hot_keywords": [
+    "Python",
+    "TypeScript",
+    "JavaScript",
+    "Shell",
+    "HTML",
+    "ai",
+    "llm",
+    "agent"
+  ],
+  "history_days": 1
 }
