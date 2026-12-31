@@ -35,10 +35,6 @@
     "src": "https://raw.githubusercontent.com/Panniantong/Agent-Reach/HEAD/docs/assets/sponsors/brightdata.png",
     "file": "images/covers/cover-de427e78f1c2-c31e2328.webp"
   },
-  "shinyobjectz/raea|cover": {
-    "src": "https://raw.githubusercontent.com/shinyobjectz/raea/HEAD/docs/readme/goose-learns-raea.jpg",
-    "file": "images/covers/cover-2c75d1b95a5e-36f8eea5.webp"
-  },
   "infiniflow/ragflow|cover": {
     "src": "https://raw.githubusercontent.com/infiniflow/ragflow-docs/refs/heads/image/image/ragflow-octoverse.png",
     "file": "images/covers/cover-376f3dbc24ae-664039a9.webp"
@@ -418,5 +414,13 @@
   "stablyai/orca|gallery3": {
     "src": "https://raw.githubusercontent.com/stablyai/orca/HEAD/docs/assets/readme-features/chat-or-terminal.poster.jpg",
     "file": "images/gallery/gallery3-03c47eefbe9d-c4149747.webp"
+  },
+  "NousResearch/hermes-agent|cover": {
+    "src": "https://raw.githubusercontent.com/NousResearch/hermes-agent/HEAD/assets/banner.png",
+    "file": "images/covers/cover-2586e7dba2b2-51af157f.webp"
+  },
+  "NousResearch/hermes-agent|gallery1": {
+    "src": "https://raw.githubusercontent.com/NousResearch/hermes-agent/HEAD/assets/google-play-badge.png",
+    "file": "images/gallery/gallery1-2586e7dba2b2-2a218267.webp"
   }
 }
