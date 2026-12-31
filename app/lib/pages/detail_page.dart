@@ -9,6 +9,7 @@ import '../services/bookmark_service.dart';
 import '../services/translation_service.dart';
 import '../theme/x_theme.dart';
 import '../utils/image_url_helper.dart';
+import '../utils/readme_translator.dart';
 import '../widgets/glass_widgets.dart';
 import '../widgets/smart_image.dart';
 import '../widgets/translatable_text.dart';
@@ -33,6 +34,62 @@ class DetailPage extends StatefulWidget {
 
 class _DetailPageState extends State<DetailPage> {
   int _currentSlide = 0;
+  String? _readmeZh;
+  bool _readmeTranslating = false;
+  bool _showOriginalReadme = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _startReadmeTranslation();
+  }
+
+  /// Starts translating the README as soon as the page opens, in parallel
+  /// with layout and images. Results are cached persistently per repo.
+  void _startReadmeTranslation() {
+    final readme = widget.item.readmeExcerpt.trim();
+    final service = widget.translationService;
+    if (readme.isEmpty || service == null) return;
+    final cacheId = 'readme_${widget.item.id}';
+    final cached = service.getTranslated(cacheId, readme);
+    if (cached != null && cached.isNotEmpty) {
+      _readmeZh = cached;
+      return;
+    }
+    if (TranslationService.isMostlyChinese(readme)) return;
+    _readmeTranslating = true;
+    _translateReadme(service, cacheId, readme);
+  }
+
+  Future<void> _translateReadme(
+    TranslationService service,
+    String cacheId,
+    String readme,
+  ) async {
+    final protected = ReadmeTranslator.protect(readme);
+    final raw = protected.encoded.trim().isEmpty
+        ? null
+        : await service.translateText(protected.encoded);
+    if (!mounted) return;
+    String? restored;
+    if (raw != null) {
+      restored = ReadmeTranslator.restore(raw, protected.tokens);
+      if (restored != null) {
+        final trimmed = restored.trim();
+        if (trimmed.isEmpty || trimmed == readme) restored = null;
+      }
+    }
+    setState(() {
+      _readmeTranslating = false;
+      if (restored != null) {
+        _readmeZh = restored;
+        _showOriginalReadme = false;
+      }
+    });
+    if (restored != null) {
+      await service.cacheTranslation(cacheId, readme, restored);
+    }
+  }
 
   Future<void> _copyCloneCommand() async {
     await Clipboard.setData(
@@ -178,72 +235,30 @@ class _DetailPageState extends State<DetailPage> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
                     Row(
                       children: [
-                        Expanded(
-                          child: _statTile(
-                            xc,
-                            item.stars >= 1000
-                                ? '${(item.stars / 1000).toStringAsFixed(1)}k'
-                                : '${item.stars}',
-                            'Stars',
-                            color: xc.textPrimary,
-                          ),
+                        _compactStat(
+                          xc,
+                          Icons.star_rounded,
+                          _compactNumber(item.stars),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _statTile(
-                            xc,
-                            item.forks >= 1000
-                                ? '${(item.forks / 1000).toStringAsFixed(1)}k'
-                                : '${item.forks}',
-                            'Forks',
-                            color: xc.textPrimary,
-                          ),
+                        const SizedBox(width: 14),
+                        _compactStat(
+                          xc,
+                          Icons.call_split_rounded,
+                          _compactNumber(item.forks),
                         ),
                         if (item.starsPeriod > 0) ...[
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _statTile(
-                              xc,
-                              '+${item.starsPeriod}',
-                              '今日新增',
-                              color: xc.green,
-                            ),
+                          const SizedBox(width: 14),
+                          _compactStat(
+                            xc,
+                            Icons.arrow_upward_rounded,
+                            '今日 +${_compactNumber(item.starsPeriod)}',
+                            color: xc.green,
                           ),
                         ],
                       ],
-                    ),
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 48,
-                      child: FilledButton(
-                        onPressed: _openInBrowser,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: xc.accent,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        child: const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              '在 GitHub 打开',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            SizedBox(width: 6),
-                            Icon(Icons.open_in_new_rounded, size: 17),
-                          ],
-                        ),
-                      ),
                     ),
                   ],
                 ),
@@ -261,54 +276,27 @@ class _DetailPageState extends State<DetailPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'README',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.2,
-                        color: xc.textPrimary,
-                      ),
+                    Row(
+                      children: [
+                        Text(
+                          'README',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.2,
+                            color: xc.textPrimary,
+                          ),
+                        ),
+                        const Spacer(),
+                        _buildReadmeStatus(xc),
+                      ],
                     ),
                     const SizedBox(height: 12),
                     if (item.readmeExcerpt.isNotEmpty)
                       MarkdownBody(
-                        data: item.readmeExcerpt,
+                        data: _displayReadme(item),
                         selectable: true,
-                        styleSheet:
-                            MarkdownStyleSheet.fromTheme(Theme.of(context))
-                                .copyWith(
-                          p: TextStyle(
-                            fontSize: 15,
-                            height: 1.5,
-                            color: xc.textPrimary,
-                          ),
-                          h1: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.3,
-                            color: xc.textPrimary,
-                          ),
-                          h2: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            color: xc.textPrimary,
-                          ),
-                          h3: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: xc.textPrimary,
-                          ),
-                          code: TextStyle(
-                            backgroundColor: xc.fill,
-                            color: xc.accent,
-                            fontSize: 13,
-                          ),
-                          a: TextStyle(
-                            color: xc.accent,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
+                        styleSheet: _readmeStyleSheet(xc),
                         onTapLink: (_, href, __) {
                           if (href != null) {
                             launchUrl(
@@ -320,7 +308,7 @@ class _DetailPageState extends State<DetailPage> {
                       )
                     else
                       Text(
-                        '暂无 README 内容，可点击上方按钮前往 GitHub 查看完整文档。',
+                        '暂无 README 内容，可点击右上角图标前往 GitHub 查看完整文档。',
                         style: TextStyle(fontSize: 15, color: xc.textSecondary),
                       ),
                   ],
@@ -429,6 +417,90 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
+  String _displayReadme(RepoItem item) {
+    if (_showOriginalReadme || _readmeZh == null) return item.readmeExcerpt;
+    return _readmeZh!;
+  }
+
+  /// One shared stylesheet for both original and translated README so the
+  /// typography stays identical after translation.
+  MarkdownStyleSheet _readmeStyleSheet(XColors xc) {
+    return MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
+      p: TextStyle(
+        fontSize: 15,
+        height: 1.5,
+        color: xc.textPrimary,
+      ),
+      h1: TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.3,
+        color: xc.textPrimary,
+      ),
+      h2: TextStyle(
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+        color: xc.textPrimary,
+      ),
+      h3: TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+        color: xc.textPrimary,
+      ),
+      code: TextStyle(
+        backgroundColor: xc.fill,
+        color: xc.accent,
+        fontSize: 13,
+      ),
+      a: TextStyle(
+        color: xc.accent,
+        fontWeight: FontWeight.w500,
+      ),
+    );
+  }
+
+  Widget _buildReadmeStatus(XColors xc) {
+    if (_readmeTranslating) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CupertinoActivityIndicator(radius: 6, color: xc.textSecondary),
+          const SizedBox(width: 6),
+          Text(
+            '正在翻译…',
+            style: TextStyle(
+              fontSize: 12,
+              height: 16 / 12,
+              color: xc.textSecondary,
+            ),
+          ),
+        ],
+      );
+    }
+    final hasTranslation = _readmeZh != null && _readmeZh!.isNotEmpty;
+    if (!hasTranslation) return const SizedBox.shrink();
+    return GestureDetector(
+      onTap: () => setState(() => _showOriginalReadme = !_showOriginalReadme),
+      behavior: HitTestBehavior.opaque,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.translate_rounded, size: 12, color: xc.accent),
+          const SizedBox(width: 4),
+          Text(
+            _showOriginalReadme ? '查看译文' : '已翻译 · 查看原文',
+            style: TextStyle(
+              fontSize: 12,
+              height: 16 / 12,
+              fontWeight: FontWeight.w500,
+              color: xc.accent,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _barAction({
     required IconData icon,
     required String label,
@@ -459,44 +531,37 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
-  Widget _statTile(
+  String _compactNumber(int value) {
+    if (value >= 1000) {
+      final k = (value / 1000).toStringAsFixed(1);
+      return '${k.endsWith('.0') ? k.substring(0, k.length - 2) : k}k';
+    }
+    return '$value';
+  }
+
+  Widget _compactStat(
     XColors xc,
-    String value,
-    String label, {
-    required Color color,
+    IconData icon,
+    String text, {
+    Color? color,
   }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: BoxDecoration(
-        color: xc.fill.withValues(alpha: xc.isDark ? 0.55 : 0.65),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        children: [
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 17,
-              height: 22 / 17,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.2,
-              color: color,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+    final foreground = color ?? xc.textSecondary;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 13, color: foreground),
+        const SizedBox(width: 3),
+        Text(
+          text,
+          style: TextStyle(
+            fontSize: 12.5,
+            height: 16 / 12.5,
+            fontWeight: FontWeight.w500,
+            color: foreground,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              height: 16 / 12,
-              color: xc.textSecondary,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
