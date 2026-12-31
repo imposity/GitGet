@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/repo_item.dart';
 
@@ -23,6 +24,23 @@ class RepoService {
   final Map<String, Future<TrendingFeed>> _feedInFlight = {};
   final Map<String, (DateTime, RepoSearchResult)> _searchCache = {};
   final Map<String, Future<RepoSearchResult>> _searchInFlight = {};
+  final Map<String, (DateTime, RepoDetails)> _repoDetailsCache = {};
+  final Map<String, String> _repoReadmeCache = {};
+  List<String>? _hotKeywords;
+  DateTime? _hotKeywordsAt;
+  Map<String, dynamic>? _meta;
+  DateTime? _metaAt;
+
+  static const List<String> defaultHotKeywords = [
+    'flutter',
+    'AI agent',
+    'rust',
+    'cli',
+    'self-hosted',
+    'llm',
+    'docker',
+    'react',
+  ];
 
   static const Map<String, List<String>> _categoryQueries = {
     '为你推荐': [
@@ -136,18 +154,204 @@ class RepoService {
               const Duration(seconds: 6),
             );
         if (response.statusCode == 200) {
-          final map = json.decode(utf8.decode(response.bodyBytes))
-              as Map<String, dynamic>;
+          final body = utf8.decode(response.bodyBytes);
+          final map = json.decode(body) as Map<String, dynamic>;
+          await _saveFeedToDisk(period, body);
           return _parseFeed(map, period: period, isOfflineFallback: false);
         }
       } catch (_) {
-        // Try next mirror or bundled offline asset
+        // Try next mirror, then disk cache, then bundled offline asset
+      }
+    }
+
+    final cachedRaw = await _loadFeedFromDisk(period);
+    if (cachedRaw != null) {
+      try {
+        final map = json.decode(cachedRaw) as Map<String, dynamic>;
+        return _parseFeed(map, period: period, isOfflineFallback: true);
+      } catch (_) {
+        // Corrupted cache: fall through to bundled asset
       }
     }
 
     final rawAsset = await rootBundle.loadString('assets/data/daily.json');
     final map = json.decode(rawAsset) as Map<String, dynamic>;
     return _parseFeed(map, period: period, isOfflineFallback: true);
+  }
+
+  Future<void> _saveFeedToDisk(String period, String body) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('gitget_feed_cache_$period', body);
+    } catch (_) {
+      // Ignore cache write failures
+    }
+  }
+
+  Future<String?> _loadFeedFromDisk(String period) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getString('gitget_feed_cache_$period');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Fetches `meta.json` (update time, counts, hot keywords).
+  Future<Map<String, dynamic>?> fetchMeta({bool forceRefresh = false}) async {
+    final cached = _meta;
+    final cachedAt = _metaAt;
+    if (!forceRefresh &&
+        cached != null &&
+        cachedAt != null &&
+        DateTime.now().difference(cachedAt) < _feedCacheTtl) {
+      return cached;
+    }
+    for (final base in remoteBaseUrls) {
+      try {
+        final resp = await http
+            .get(Uri.parse('$base/meta.json'))
+            .timeout(const Duration(seconds: 5));
+        if (resp.statusCode == 200) {
+          final map =
+              json.decode(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;
+          _meta = map;
+          _metaAt = DateTime.now();
+          return map;
+        }
+      } catch (_) {
+        // Try next mirror
+      }
+    }
+    return _meta;
+  }
+
+  /// Hot search keywords published by the scraper in `meta.json`.
+  Future<List<String>> fetchHotKeywords() async {
+    final cached = _hotKeywords;
+    final cachedAt = _hotKeywordsAt;
+    if (cached != null &&
+        cachedAt != null &&
+        DateTime.now().difference(cachedAt) < _feedCacheTtl) {
+      return cached;
+    }
+    final meta = await fetchMeta();
+    final list = (meta?['hot_keywords'] as List<dynamic>? ?? const [])
+        .map((e) => e.toString().trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    if (list.isNotEmpty) {
+      _hotKeywords = list;
+      _hotKeywordsAt = DateTime.now();
+      return list;
+    }
+    return defaultHotKeywords;
+  }
+
+  /// Clears in-memory caches and the on-disk feed cache.
+  Future<void> clearLocalCaches() async {
+    _feedCache.clear();
+    _feedCachedAt.clear();
+    _searchCache.clear();
+    _repoDetailsCache.clear();
+    _repoReadmeCache.clear();
+    _hotKeywords = null;
+    _hotKeywordsAt = null;
+    _meta = null;
+    _metaAt = null;
+    _poolLoaded = false;
+    _trendingPool.clear();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      for (final period in const ['daily', 'weekly', 'monthly']) {
+        await prefs.remove('gitget_feed_cache_$period');
+      }
+    } catch (_) {
+      // Ignore cache clear failures
+    }
+  }
+
+  /// Fetches repository metadata (license, last push, issues, topics) from
+  /// the GitHub API. Used by the detail page; failures are silent.
+  Future<RepoDetails?> fetchRepoDetails(String fullName) async {
+    final cached = _repoDetailsCache[fullName];
+    if (cached != null &&
+        DateTime.now().difference(cached.$1) < _feedCacheTtl) {
+      return cached.$2;
+    }
+    try {
+      final uri = Uri.https('api.github.com', '/repos/$fullName');
+      final resp = await http.get(
+        uri,
+        headers: const {
+          'Accept': 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+        },
+      ).timeout(const Duration(seconds: 8));
+      if (resp.statusCode != 200) return null;
+      final map =
+          json.decode(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;
+
+      String? license;
+      final licenseMap = map['license'];
+      if (licenseMap is Map<String, dynamic>) {
+        license =
+            licenseMap['spdx_id']?.toString() ?? licenseMap['name']?.toString();
+        if (license == null || license.isEmpty || license == 'NOASSERTION') {
+          license = licenseMap['name']?.toString();
+        }
+      }
+      final topics = (map['topics'] as List<dynamic>? ?? const [])
+          .map((e) => e.toString().trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      final homepage = map['homepage']?.toString().trim();
+
+      final details = RepoDetails(
+        license: (license == null || license.isEmpty || license == 'null')
+            ? null
+            : license,
+        pushedAt: map['pushed_at']?.toString(),
+        openIssues: (map['open_issues_count'] as num?)?.toInt(),
+        topics: topics,
+        homepage: (homepage == null || homepage.isEmpty) ? null : homepage,
+        archived: map['archived'] == true,
+      );
+      _repoDetailsCache[fullName] = (DateTime.now(), details);
+      return details;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Fetches the full README Markdown for a repo (e.g. GitHub search results
+  /// that did not ship a pre-baked `readme_excerpt`).
+  Future<String?> fetchRepoReadme(
+    String fullName, {
+    int maxChars = 12000,
+  }) async {
+    final cached = _repoReadmeCache[fullName];
+    if (cached != null) return cached;
+    try {
+      final uri = Uri.https('api.github.com', '/repos/$fullName/readme');
+      final resp = await http.get(
+        uri,
+        headers: const {
+          'Accept': 'application/vnd.github.raw',
+          'X-GitHub-Api-Version': '2022-11-28',
+        },
+      ).timeout(const Duration(seconds: 8));
+      if (resp.statusCode != 200) return null;
+      var text = utf8.decode(resp.bodyBytes).trim();
+      if (text.isEmpty) return null;
+      if (text.length > maxChars) {
+        text = '${text.substring(0, maxChars)}\n\n…';
+      }
+      _repoReadmeCache[fullName] = text;
+      return text;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Loads and caches daily + weekly + monthly trending repos into a single pool.
@@ -351,6 +555,7 @@ class RepoService {
   Future<RepoSearchResult> searchRepositories(
     String query, {
     int limit = 20,
+    int page = 1,
     bool forceRefresh = false,
   }) async {
     final q = query.trim();
@@ -358,7 +563,7 @@ class RepoService {
       return const RepoSearchResult(items: [], totalCount: 0);
     }
 
-    final cacheKey = '$q::$limit';
+    final cacheKey = '$q::$limit::$page';
     final cached = _searchCache[cacheKey];
     if (!forceRefresh &&
         cached != null &&
@@ -369,7 +574,7 @@ class RepoService {
     final inFlight = _searchInFlight[cacheKey];
     if (inFlight != null && !forceRefresh) return inFlight;
 
-    final future = _searchRemote(q, limit);
+    final future = _searchRemote(q, limit, page);
     _searchInFlight[cacheKey] = future;
     try {
       final result = await future;
@@ -382,7 +587,11 @@ class RepoService {
     }
   }
 
-  Future<RepoSearchResult> _searchRemote(String query, int limit) async {
+  Future<RepoSearchResult> _searchRemote(
+    String query,
+    int limit,
+    int page,
+  ) async {
     try {
       final uri = Uri.https(
         'api.github.com',
@@ -391,7 +600,8 @@ class RepoService {
           'q': query,
           'sort': 'stars',
           'order': 'desc',
-          'per_page': limit.clamp(1, 30).toString(),
+          'per_page': limit.clamp(1, 50).toString(),
+          'page': page.clamp(1, 100).toString(),
         },
       );
       final resp = await http.get(
@@ -408,7 +618,7 @@ class RepoService {
         final total = (decoded['total_count'] as num?)?.toInt() ?? 0;
         final rawItems = decoded['items'] as List<dynamic>? ?? const [];
         final items = _parseSearchItems(rawItems, category: '为你推荐');
-        return RepoSearchResult(items: items, totalCount: total);
+        return RepoSearchResult(items: items, totalCount: total, page: page);
       }
 
       String? apiMessage;
@@ -426,6 +636,7 @@ class RepoService {
       return RepoSearchResult(
         items: local,
         totalCount: local.length,
+        page: page,
         fromLocalFallback: true,
         notice: rateLimited
             ? 'GitHub 搜索暂时被限流，已显示本地匹配结果'
@@ -438,6 +649,7 @@ class RepoService {
       return RepoSearchResult(
         items: local,
         totalCount: local.length,
+        page: page,
         fromLocalFallback: true,
         notice: '网络不可用，已显示本地匹配结果',
       );
@@ -585,6 +797,9 @@ class RepoSearchResult {
   /// larger than [items.length]).
   final int totalCount;
 
+  /// 1-based page number of this result.
+  final int page;
+
   /// True when the API was unreachable / rate limited and [items] came from
   /// the bundled trending pool instead.
   final bool fromLocalFallback;
@@ -595,7 +810,29 @@ class RepoSearchResult {
   const RepoSearchResult({
     required this.items,
     required this.totalCount,
+    this.page = 1,
     this.fromLocalFallback = false,
     this.notice,
+  });
+
+  bool get hasMore => items.isNotEmpty && page * items.length < totalCount;
+}
+
+/// Lightweight repository metadata fetched from the GitHub API.
+class RepoDetails {
+  final String? license;
+  final String? pushedAt;
+  final int? openIssues;
+  final List<String> topics;
+  final String? homepage;
+  final bool archived;
+
+  const RepoDetails({
+    this.license,
+    this.pushedAt,
+    this.openIssues,
+    this.topics = const [],
+    this.homepage,
+    this.archived = false,
   });
 }

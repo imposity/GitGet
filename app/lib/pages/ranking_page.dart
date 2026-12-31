@@ -1,17 +1,16 @@
-import 'dart:ui' show FontFeature;
-
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../models/repo_item.dart';
 import '../services/bookmark_service.dart';
 import '../services/repo_service.dart';
+import '../services/settings_service.dart';
 import '../services/translation_service.dart';
 import '../theme/x_theme.dart';
 import '../utils/image_url_helper.dart';
 import '../widgets/glass_widgets.dart';
 import '../widgets/large_title_bar.dart';
 import '../widgets/repo_card.dart' show parseHexColor;
+import '../widgets/skeleton.dart';
 import '../widgets/smart_image.dart';
 import '../widgets/translatable_text.dart';
 import 'detail_page.dart';
@@ -20,12 +19,14 @@ class RankingPage extends StatefulWidget {
   final RepoService repoService;
   final BookmarkService bookmarkService;
   final TranslationService translationService;
+  final SettingsService settingsService;
 
   const RankingPage({
     super.key,
     required this.repoService,
     required this.bookmarkService,
     required this.translationService,
+    required this.settingsService,
   });
 
   @override
@@ -82,19 +83,7 @@ class _RankingPageState extends State<RankingPage> {
             ),
           ),
           if (_loading)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 70),
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: CupertinoActivityIndicator(
-                    radius: 13,
-                    color: xc.textSecondary,
-                  ),
-                ),
-              ),
-            )
+            const SliverToBoxAdapter(child: RepoFeedSkeleton(count: 2))
           else if (items.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
@@ -219,12 +208,15 @@ class _RankingPageState extends State<RankingPage> {
 
     return InkWell(
       onTap: () {
+        widget.settingsService.markRead(item.id);
         Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => DetailPage(
               item: item,
               bookmarkService: widget.bookmarkService,
               translationService: widget.translationService,
+              repoService: widget.repoService,
+              settingsService: widget.settingsService,
             ),
           ),
         );

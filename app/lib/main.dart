@@ -3,12 +3,15 @@ import 'package:flutter/services.dart';
 
 import 'pages/bookmarks_page.dart';
 import 'pages/discover_page.dart';
+import 'pages/profile_page.dart';
 import 'pages/ranking_page.dart';
 import 'services/bookmark_service.dart';
 import 'services/repo_service.dart';
+import 'services/settings_service.dart';
 import 'services/translation_service.dart';
 import 'theme/x_theme.dart';
 import 'widgets/glass_widgets.dart';
+import 'widgets/interest_sheet.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,111 +29,151 @@ class _GitGetAppState extends State<GitGetApp> {
   final RepoService _repoService = RepoService();
   final BookmarkService _bookmarkService = BookmarkService();
   final TranslationService _translationService = TranslationService();
+  final SettingsService _settingsService = SettingsService();
   int _currentIndex = 0;
+  bool _onboardingShown = false;
 
   @override
   void initState() {
     super.initState();
     _bookmarkService.init();
     _translationService.init();
+    _settingsService.init();
+  }
+
+  void _scheduleOnboardingIfNeeded(BuildContext context) {
+    if (_onboardingShown) return;
+    if (!_settingsService.isLoaded || _settingsService.interestsChosen) return;
+    _onboardingShown = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      InterestSheet.show(context, _settingsService, onboarding: true);
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'GitGet',
-      debugShowCheckedModeBanner: false,
-      theme: XTheme.light(),
-      darkTheme: XTheme.dark(),
-      // Follow the system appearance, like a native iOS app.
-      themeMode: ThemeMode.system,
-      home: Builder(
-        builder: (context) {
-          final isDark = Theme.of(context).brightness == Brightness.dark;
-          final xc = XColors(isDark);
-          final pages = [
-            DiscoverPage(
-              repoService: _repoService,
-              bookmarkService: _bookmarkService,
-              translationService: _translationService,
-            ),
-            RankingPage(
-              repoService: _repoService,
-              bookmarkService: _bookmarkService,
-              translationService: _translationService,
-            ),
-            BookmarksPage(
-              bookmarkService: _bookmarkService,
-              translationService: _translationService,
-            ),
-          ];
-
-          return AnnotatedRegion<SystemUiOverlayStyle>(
-            value: (isDark
-                    ? SystemUiOverlayStyle.light
-                    : SystemUiOverlayStyle.dark)
-                .copyWith(
-              statusBarColor: Colors.transparent,
-              systemNavigationBarColor: xc.bg,
-            ),
-            child: Scaffold(
-              backgroundColor: xc.bg,
-              extendBody: true,
-              body: Stack(
-                children: [
-                  IndexedStack(
-                    index: _currentIndex,
-                    children: pages,
+    return SettingsScope(
+      notifier: _settingsService,
+      child: AnimatedBuilder(
+        animation: _settingsService,
+        builder: (context, _) {
+          return MaterialApp(
+            title: 'GitGet',
+            debugShowCheckedModeBanner: false,
+            theme: XTheme.light(),
+            darkTheme: XTheme.dark(),
+            // Follows the system by default; can be overridden in 我的 → 外观.
+            themeMode: _settingsService.themeMode,
+            home: Builder(
+              builder: (context) {
+                _scheduleOnboardingIfNeeded(context);
+                final isDark = Theme.of(context).brightness == Brightness.dark;
+                final xc = XColors(isDark);
+                final pages = [
+                  DiscoverPage(
+                    repoService: _repoService,
+                    bookmarkService: _bookmarkService,
+                    translationService: _translationService,
+                    settingsService: _settingsService,
                   ),
-                  // Floating translucent tab bar (functional layer only).
-                  Positioned(
-                    left: 20,
-                    right: 20,
-                    bottom: 10,
-                    child: SafeArea(
-                      top: false,
-                      child: GlassPanel(
-                        borderRadius: BorderRadius.circular(28),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 6,
+                  RankingPage(
+                    repoService: _repoService,
+                    bookmarkService: _bookmarkService,
+                    translationService: _translationService,
+                    settingsService: _settingsService,
+                  ),
+                  BookmarksPage(
+                    bookmarkService: _bookmarkService,
+                    translationService: _translationService,
+                    settingsService: _settingsService,
+                    repoService: _repoService,
+                  ),
+                  ProfilePage(
+                    settingsService: _settingsService,
+                    translationService: _translationService,
+                    repoService: _repoService,
+                  ),
+                ];
+
+                return AnnotatedRegion<SystemUiOverlayStyle>(
+                  value: (isDark
+                          ? SystemUiOverlayStyle.light
+                          : SystemUiOverlayStyle.dark)
+                      .copyWith(
+                    statusBarColor: Colors.transparent,
+                    systemNavigationBarColor: xc.bg,
+                  ),
+                  child: Scaffold(
+                    backgroundColor: xc.bg,
+                    extendBody: true,
+                    body: Stack(
+                      children: [
+                        IndexedStack(
+                          index: _currentIndex,
+                          children: pages,
                         ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: _tabItem(
-                                xc: xc,
-                                index: 0,
-                                icon: Icons.explore_outlined,
-                                activeIcon: Icons.explore,
-                                label: '发现',
+                        // Floating translucent tab bar (functional layer only).
+                        Positioned(
+                          left: 20,
+                          right: 20,
+                          bottom: 10,
+                          child: SafeArea(
+                            top: false,
+                            child: GlassPanel(
+                              borderRadius: BorderRadius.circular(28),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 6,
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: _tabItem(
+                                      xc: xc,
+                                      index: 0,
+                                      icon: Icons.explore_outlined,
+                                      activeIcon: Icons.explore,
+                                      label: '发现',
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: _tabItem(
+                                      xc: xc,
+                                      index: 1,
+                                      icon: Icons.leaderboard_outlined,
+                                      activeIcon: Icons.leaderboard_rounded,
+                                      label: '趋势',
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: _tabItem(
+                                      xc: xc,
+                                      index: 2,
+                                      icon: Icons.bookmark_border_rounded,
+                                      activeIcon: Icons.bookmark_rounded,
+                                      label: '收藏',
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: _tabItem(
+                                      xc: xc,
+                                      index: 3,
+                                      icon: Icons.person_outline_rounded,
+                                      activeIcon: Icons.person_rounded,
+                                      label: '我的',
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            Expanded(
-                              child: _tabItem(
-                                xc: xc,
-                                index: 1,
-                                icon: Icons.leaderboard_outlined,
-                                activeIcon: Icons.leaderboard_rounded,
-                                label: '趋势',
-                              ),
-                            ),
-                            Expanded(
-                              child: _tabItem(
-                                xc: xc,
-                                index: 2,
-                                icon: Icons.bookmark_border_rounded,
-                                activeIcon: Icons.bookmark_rounded,
-                                label: '收藏',
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
-                ],
-              ),
+                );
+              },
             ),
           );
         },

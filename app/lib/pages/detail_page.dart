@@ -6,11 +6,14 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../models/repo_item.dart';
 import '../services/bookmark_service.dart';
+import '../services/repo_service.dart';
+import '../services/settings_service.dart';
 import '../services/translation_service.dart';
 import '../theme/x_theme.dart';
 import '../utils/image_url_helper.dart';
 import '../utils/readme_translator.dart';
 import '../widgets/glass_widgets.dart';
+import '../widgets/share_poster.dart';
 import '../widgets/smart_image.dart';
 import '../widgets/translatable_text.dart';
 
@@ -18,6 +21,8 @@ class DetailPage extends StatefulWidget {
   final RepoItem item;
   final BookmarkService bookmarkService;
   final TranslationService? translationService;
+  final RepoService? repoService;
+  final SettingsService? settingsService;
   final String heroTagPrefix;
 
   const DetailPage({
@@ -25,6 +30,8 @@ class DetailPage extends StatefulWidget {
     required this.item,
     required this.bookmarkService,
     this.translationService,
+    this.repoService,
+    this.settingsService,
     this.heroTagPrefix = '',
   });
 
@@ -37,28 +44,81 @@ class _DetailPageState extends State<DetailPage> {
   String? _readmeZh;
   bool _readmeTranslating = false;
   bool _showOriginalReadme = false;
+  String? _fullReadme;
+  bool _loadingFullReadme = false;
+  RepoDetails? _details;
+
+  RepoItem get _item => widget.item;
 
   @override
   void initState() {
     super.initState();
-    _startReadmeTranslation();
+    _showOriginalReadme = widget.settingsService?.preferOriginal ?? false;
+    widget.settingsService?.markRead(_item.id);
+    _initReadme();
+    _loadDetails();
   }
 
-  /// Starts translating the README as soon as the page opens, in parallel
-  /// with layout and images. Results are cached persistently per repo.
-  void _startReadmeTranslation() {
-    final readme = widget.item.readmeExcerpt.trim();
-    final service = widget.translationService;
-    if (readme.isEmpty || service == null) return;
-    final cacheId = 'readme_${widget.item.id}';
-    final cached = service.getTranslated(cacheId, readme);
-    if (cached != null && cached.isNotEmpty) {
-      _readmeZh = cached;
+  void _initReadme() {
+    final excerpt = _item.readmeExcerpt.trim();
+    if (excerpt.isEmpty) {
+      // GitHub search results ship without README: fetch it on demand.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _loadFullReadme());
       return;
     }
-    if (TranslationService.isMostlyChinese(readme)) return;
-    _readmeTranslating = true;
-    _translateReadme(service, cacheId, readme);
+    final pre = _item.readmeZh;
+    if (pre != null &&
+        pre.trim().isNotEmpty &&
+        !TranslationService.isMostlyChinese(excerpt)) {
+      _readmeZh = pre;
+      return;
+    }
+    _beginReadmeTranslation(
+      widget.translationService,
+      'readme_${_item.id}',
+      excerpt,
+    );
+  }
+
+  void _beginReadmeTranslation(
+    TranslationService? service,
+    String cacheId,
+    String readme, {
+    bool notify = false,
+  }) {
+    if (service == null) return;
+    final trimmed = readme.trim();
+    if (trimmed.isEmpty) return;
+    final cached = service.getTranslated(cacheId, trimmed);
+    if (cached != null && cached.isNotEmpty) {
+      if (notify) {
+        setState(() {
+          _readmeZh = cached;
+          _readmeTranslating = false;
+        });
+      } else {
+        _readmeZh = cached;
+      }
+      return;
+    }
+    if (TranslationService.isMostlyChinese(trimmed)) {
+      if (notify) {
+        setState(() {
+          _readmeZh = null;
+          _readmeTranslating = false;
+        });
+      }
+      return;
+    }
+    if (notify) {
+      setState(() {
+        _readmeZh = null;
+        _readmeTranslating = true;
+      });
+    } else {
+      _readmeTranslating = true;
+    }
+    _translateReadme(service, cacheId, trimmed);
   }
 
   Future<void> _translateReadme(
@@ -91,9 +151,40 @@ class _DetailPageState extends State<DetailPage> {
     }
   }
 
+  Future<void> _loadDetails() async {
+    final service = widget.repoService;
+    if (service == null) return;
+    final details = await service.fetchRepoDetails(_item.fullName);
+    if (!mounted || details == null) return;
+    setState(() => _details = details);
+  }
+
+  Future<void> _loadFullReadme() async {
+    if (_loadingFullReadme || _fullReadme != null) return;
+    final service = widget.repoService;
+    if (service == null) return;
+    setState(() => _loadingFullReadme = true);
+    final text = await service.fetchRepoReadme(_item.fullName);
+    if (!mounted) return;
+    if (text == null || text.trim().isEmpty) {
+      setState(() => _loadingFullReadme = false);
+      return;
+    }
+    setState(() {
+      _fullReadme = text;
+      _loadingFullReadme = false;
+    });
+    _beginReadmeTranslation(
+      widget.translationService,
+      'readme_full_${_item.id}',
+      text,
+      notify: true,
+    );
+  }
+
   Future<void> _copyCloneCommand() async {
     await Clipboard.setData(
-      ClipboardData(text: 'git clone ${widget.item.url}.git'),
+      ClipboardData(text: 'git clone ${_item.url}.git'),
     );
     if (!mounted) return;
     final xc = XColors(Theme.of(context).brightness == Brightness.dark);
@@ -116,7 +207,15 @@ class _DetailPageState extends State<DetailPage> {
   }
 
   Future<void> _openInBrowser() async {
-    final uri = Uri.parse(widget.item.url);
+    final uri = Uri.parse(_item.url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  Future<void> _openUrl(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return;
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
@@ -126,7 +225,7 @@ class _DetailPageState extends State<DetailPage> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final xc = XColors(isDark);
-    final item = widget.item;
+    final item = _item;
     final gallery = ImageUrlHelper.gallerySlides(item);
     final avatarCandidates = ImageUrlHelper.avatarCandidates(item);
     final avatarFallback = Container(
@@ -135,6 +234,7 @@ class _DetailPageState extends State<DetailPage> {
       child: Icon(Icons.code_rounded, size: 20, color: xc.textSecondary),
     );
     final topInset = MediaQuery.of(context).padding.top;
+    final sourceReadme = (_fullReadme ?? item.readmeExcerpt).trim();
 
     return Scaffold(
       backgroundColor: xc.bg,
@@ -236,33 +336,50 @@ class _DetailPageState extends State<DetailPage> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    Row(
+                    Wrap(
+                      spacing: 14,
+                      runSpacing: 6,
                       children: [
                         _compactStat(
                           xc,
                           Icons.star_rounded,
                           _compactNumber(item.stars),
                         ),
-                        const SizedBox(width: 14),
                         _compactStat(
                           xc,
                           Icons.call_split_rounded,
                           _compactNumber(item.forks),
                         ),
-                        if (item.starsPeriod > 0) ...[
-                          const SizedBox(width: 14),
+                        if (item.starsPeriod > 0)
                           _compactStat(
                             xc,
                             Icons.arrow_upward_rounded,
                             '今日 +${_compactNumber(item.starsPeriod)}',
                             color: xc.green,
                           ),
-                        ],
+                        if ((item.streakDays ?? 0) >= 2)
+                          _compactStat(
+                            xc,
+                            Icons.local_fire_department_rounded,
+                            '连续上榜 ${item.streakDays} 天',
+                            color: xc.orange,
+                          ),
+                        if ((item.starGrowth7d ?? 0) > 0)
+                          _compactStat(
+                            xc,
+                            Icons.trending_up_rounded,
+                            '7 日 +${_compactNumber(item.starGrowth7d!)}',
+                            color: xc.green,
+                          ),
                       ],
                     ),
                   ],
                 ),
               ),
+              if (_details != null) ...[
+                const SizedBox(height: 12),
+                _buildDetailsCard(xc, _details!),
+              ],
               if (gallery.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 SurfaceCard(
@@ -288,28 +405,96 @@ class _DetailPageState extends State<DetailPage> {
                           ),
                         ),
                         const Spacer(),
+                        if (_canLoadFullReadme) ...[
+                          GestureDetector(
+                            onTap: _loadingFullReadme ? null : _loadFullReadme,
+                            behavior: HitTestBehavior.opaque,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (_loadingFullReadme)
+                                  CupertinoActivityIndicator(
+                                    radius: 6,
+                                    color: xc.textSecondary,
+                                  )
+                                else
+                                  Icon(
+                                    Icons.unfold_more_rounded,
+                                    size: 14,
+                                    color: xc.accent,
+                                  ),
+                                const SizedBox(width: 3),
+                                Text(
+                                  _loadingFullReadme ? '加载中' : '加载全文',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                    color: xc.accent,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                        ],
                         _buildReadmeStatus(xc),
                       ],
                     ),
                     const SizedBox(height: 12),
-                    if (item.readmeExcerpt.isNotEmpty)
+                    if (sourceReadme.isNotEmpty)
                       MarkdownBody(
-                        data: _displayReadme(item),
+                        data: _displayReadme(sourceReadme),
                         selectable: true,
                         styleSheet: _readmeStyleSheet(xc),
+                        imageBuilder: _buildMarkdownImage,
                         onTapLink: (_, href, __) {
-                          if (href != null) {
-                            launchUrl(
-                              Uri.parse(href),
-                              mode: LaunchMode.externalApplication,
-                            );
-                          }
+                          if (href != null) _openUrl(href);
                         },
                       )
+                    else if (_loadingFullReadme)
+                      Row(
+                        children: [
+                          CupertinoActivityIndicator(
+                            radius: 7,
+                            color: xc.textSecondary,
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            '正在获取 README…',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: xc.textSecondary,
+                            ),
+                          ),
+                        ],
+                      )
                     else
-                      Text(
-                        '暂无 README 内容，可点击右上角图标前往 GitHub 查看完整文档。',
-                        style: TextStyle(fontSize: 15, color: xc.textSecondary),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '暂无 README 内容，可点击右上角图标前往 GitHub 查看完整文档。',
+                            style: TextStyle(
+                              fontSize: 15,
+                              color: xc.textSecondary,
+                            ),
+                          ),
+                          if (widget.repoService != null) ...[
+                            const SizedBox(height: 8),
+                            GestureDetector(
+                              onTap: _loadFullReadme,
+                              behavior: HitTestBehavior.opaque,
+                              child: Text(
+                                '重新获取 README',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: xc.accent,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                   ],
                 ),
@@ -347,6 +532,15 @@ class _DetailPageState extends State<DetailPage> {
                         color: xc.textPrimary,
                       ),
                     ),
+                  ),
+                  IconButton(
+                    tooltip: '分享卡片',
+                    icon: Icon(
+                      Icons.ios_share_rounded,
+                      size: 19,
+                      color: xc.textPrimary,
+                    ),
+                    onPressed: () => SharePosterSheet.show(context, item),
                   ),
                   IconButton(
                     tooltip: '在 GitHub 打开',
@@ -417,9 +611,195 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
-  String _displayReadme(RepoItem item) {
-    if (_showOriginalReadme || _readmeZh == null) return item.readmeExcerpt;
+  bool get _canLoadFullReadme {
+    if (widget.repoService == null || _fullReadme != null) return false;
+    if (_item.readmeExcerpt.trim().isEmpty) return false;
+    return _item.readmeExcerpt.length >= 3000;
+  }
+
+  String _displayReadme(String source) {
+    if (_showOriginalReadme || _readmeZh == null) return source;
     return _readmeZh!;
+  }
+
+  String _compactNumber(int value) {
+    if (value >= 1000) {
+      final k = (value / 1000).toStringAsFixed(1);
+      return '${k.endsWith('.0') ? k.substring(0, k.length - 2) : k}k';
+    }
+    return '$value';
+  }
+
+  String _formatDate(String? iso) {
+    if (iso == null || iso.isEmpty) return '';
+    final dt = DateTime.tryParse(iso)?.toLocal();
+    if (dt == null) return iso;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${dt.year}-${two(dt.month)}-${two(dt.day)}';
+  }
+
+  Widget _buildDetailsCard(XColors xc, RepoDetails d) {
+    final info = <Widget>[
+      if (d.license != null) _detailInfo(xc, Icons.balance_rounded, d.license!),
+      if (d.pushedAt != null)
+        _detailInfo(xc, Icons.update_rounded, '更新于 ${_formatDate(d.pushedAt)}'),
+      if (d.openIssues != null)
+        _detailInfo(xc, Icons.error_outline_rounded, '${d.openIssues} 个 Issue'),
+      if (d.archived)
+        _detailInfo(xc, Icons.archive_outlined, '已归档', color: xc.orange),
+    ];
+    if (info.isEmpty && d.topics.isEmpty && d.homepage == null) {
+      return const SizedBox.shrink();
+    }
+    return SurfaceCard(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (info.isNotEmpty) Wrap(spacing: 16, runSpacing: 8, children: info),
+          if (d.topics.isNotEmpty) ...[
+            if (info.isNotEmpty) const SizedBox(height: 12),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final topic in d.topics.take(8))
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: xc.fill,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      '#$topic',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: xc.textSecondary,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+          if (d.homepage != null) ...[
+            if (info.isNotEmpty || d.topics.isNotEmpty)
+              const SizedBox(height: 10),
+            GestureDetector(
+              onTap: () => _openUrl(d.homepage!),
+              behavior: HitTestBehavior.opaque,
+              child: Row(
+                children: [
+                  Icon(Icons.link_rounded, size: 14, color: xc.accent),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      d.homepage!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: xc.accent,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _detailInfo(
+    XColors xc,
+    IconData icon,
+    String text, {
+    Color? color,
+  }) {
+    final foreground = color ?? xc.textSecondary;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: foreground),
+        const SizedBox(width: 4),
+        Text(
+          text,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w500,
+            color: foreground,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMarkdownImage(Uri uri, String? title, String? alt) {
+    final url = uri.toString();
+    final xc = XColors(Theme.of(context).brightness == Brightness.dark);
+    final optimized = ImageUrlHelper.optimizedUrl(url, width: 720);
+    final candidates = <String>[
+      if (optimized != null) optimized,
+      url,
+    ];
+    return GestureDetector(
+      onTap: () => _showImagePreview(candidates),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: SmartImage(
+          urls: candidates,
+          fit: BoxFit.contain,
+          memCacheWidth: 1080,
+          placeholder: Container(height: 120, color: xc.fill),
+          errorWidget: const SizedBox.shrink(),
+        ),
+      ),
+    );
+  }
+
+  void _showImagePreview(List<String> urls) {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black,
+      builder: (dialogContext) => Stack(
+        children: [
+          Positioned.fill(
+            child: InteractiveViewer(
+              minScale: 0.8,
+              maxScale: 4,
+              child: Center(
+                child: SmartImage(
+                  urls: urls,
+                  fit: BoxFit.contain,
+                  placeholder: const CupertinoActivityIndicator(
+                    color: Colors.white,
+                  ),
+                  errorWidget: const Icon(
+                    Icons.broken_image_outlined,
+                    color: Colors.white54,
+                    size: 40,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: MediaQuery.of(dialogContext).padding.top + 8,
+            right: 12,
+            child: IconButton(
+              icon: const Icon(Icons.close_rounded, color: Colors.white),
+              onPressed: () => Navigator.of(dialogContext).pop(),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   /// One shared stylesheet for both original and translated README so the
@@ -531,14 +911,6 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
-  String _compactNumber(int value) {
-    if (value >= 1000) {
-      final k = (value / 1000).toStringAsFixed(1);
-      return '${k.endsWith('.0') ? k.substring(0, k.length - 2) : k}k';
-    }
-    return '$value';
-  }
-
   Widget _compactStat(
     XColors xc,
     IconData icon,
@@ -579,21 +951,24 @@ class _DetailPageState extends State<DetailPage> {
             itemCount: gallery.length,
             onPageChanged: (i) => setState(() => _currentSlide = i),
             itemBuilder: (context, index) {
-              return SmartImage(
-                urls: gallery[index],
-                fit: BoxFit.contain,
-                memCacheWidth: 1080,
-                placeholder: Center(
-                  child: CupertinoActivityIndicator(
-                    radius: 11,
-                    color: xc.textSecondary,
+              return GestureDetector(
+                onTap: () => _showImagePreview(gallery[index]),
+                child: SmartImage(
+                  urls: gallery[index],
+                  fit: BoxFit.contain,
+                  memCacheWidth: 1080,
+                  placeholder: Center(
+                    child: CupertinoActivityIndicator(
+                      radius: 11,
+                      color: xc.textSecondary,
+                    ),
                   ),
-                ),
-                errorWidget: Center(
-                  child: Icon(
-                    Icons.broken_image_outlined,
-                    size: 34,
-                    color: xc.textTertiary,
+                  errorWidget: Center(
+                    child: Icon(
+                      Icons.broken_image_outlined,
+                      size: 34,
+                      color: xc.textTertiary,
+                    ),
                   ),
                 ),
               );

@@ -390,6 +390,22 @@ class TranslationService extends ChangeNotifier {
     return parts.where((p) => p.isNotEmpty).toList();
   }
 
+  int get cachedCount => _cache.length;
+
+  /// Removes every cached translation (used by the settings page).
+  Future<void> clearCache() async {
+    _cache.clear();
+    _failed.clear();
+    _inFlight.clear();
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_storageKey);
+    } catch (_) {
+      // Ignore persistence errors
+    }
+  }
+
   /// Stores an externally produced translation (e.g. a protected README) in
   /// the persistent cache so reopening the page is instant.
   Future<void> cacheTranslation(

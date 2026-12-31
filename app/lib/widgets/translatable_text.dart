@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/settings_service.dart';
 import '../services/translation_service.dart';
 import '../theme/x_theme.dart';
 
@@ -61,6 +62,8 @@ class _TranslatableTextState extends State<TranslatableText> {
   @override
   void initState() {
     super.initState();
+    // Honour the "默认显示原文" preference from Settings.
+    _showOriginal = SettingsScope.read(context)?.preferOriginal ?? false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _ensureFallbackTranslation();
     });
@@ -72,7 +75,7 @@ class _TranslatableTextState extends State<TranslatableText> {
     if (oldWidget.id != widget.id ||
         oldWidget.originalText != widget.originalText ||
         oldWidget.pretranslatedText != widget.pretranslatedText) {
-      _showOriginal = false;
+      _showOriginal = SettingsScope.read(context)?.preferOriginal ?? false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _ensureFallbackTranslation();
       });

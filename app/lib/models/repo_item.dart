@@ -21,6 +21,15 @@ class RepoItem {
   /// Pre-translated Chinese description baked by GitHub Actions.
   final String? descriptionZh;
 
+  /// Pre-translated Chinese README excerpt baked by GitHub Actions.
+  final String? readmeZh;
+
+  /// Consecutive days this repo appeared on the daily trending list.
+  final int? streakDays;
+
+  /// Star growth over the last 7 days (null until 7 days of history exist).
+  final int? starGrowth7d;
+
   /// Repo-relative WebP paths under `data/` (e.g. `images/covers/x.webp`),
   /// served from jsDelivr CDN with zero on-device translation/compression.
   final String? avatarLocal;
@@ -47,6 +56,9 @@ class RepoItem {
     required this.gallery,
     required this.readmeExcerpt,
     this.descriptionZh,
+    this.readmeZh,
+    this.streakDays,
+    this.starGrowth7d,
     this.avatarLocal,
     this.coverLocal,
     this.galleryLocal = const [],
@@ -81,6 +93,9 @@ class RepoItem {
           const [],
       readmeExcerpt: json['readme_excerpt']?.toString() ?? '',
       descriptionZh: _nonEmptyString(json['description_zh']),
+      readmeZh: _nonEmptyString(json['readme_zh']),
+      streakDays: (json['streak_days'] as num?)?.toInt(),
+      starGrowth7d: (json['star_growth_7d'] as num?)?.toInt(),
       avatarLocal: _nonEmptyString(json['avatar_local']),
       coverLocal: _nonEmptyString(json['cover_local']),
       galleryLocal: (json['gallery_local'] as List<dynamic>?)
@@ -101,6 +116,9 @@ class RepoItem {
       'url': url,
       'description': description,
       'description_zh': descriptionZh,
+      'readme_zh': readmeZh,
+      'streak_days': streakDays,
+      'star_growth_7d': starGrowth7d,
       'language': language,
       'language_color': languageColor,
       'stars': stars,
