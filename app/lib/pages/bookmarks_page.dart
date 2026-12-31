@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/bookmark_service.dart';
 import '../services/translation_service.dart';
 import '../theme/x_theme.dart';
+import '../widgets/large_title_bar.dart';
 import '../widgets/repo_card.dart';
 import 'detail_page.dart';
 
@@ -27,19 +28,12 @@ class BookmarksPage extends StatelessWidget {
         return CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            SliverAppBar.large(
-              pinned: true,
-              backgroundColor: xc.bg,
-              surfaceTintColor: Colors.transparent,
-              shadowColor: Colors.transparent,
-              elevation: 0,
-              scrolledUnderElevation: 0,
-              title: const Text('收藏'),
-              actions: [
-                if (items.isNotEmpty)
-                  Center(
-                    child: Padding(
-                      padding: const EdgeInsets.only(right: 20),
+            LargeTitleBar(
+              title: '收藏',
+              trailing: items.isEmpty
+                  ? null
+                  : Padding(
+                      padding: const EdgeInsets.only(right: 8),
                       child: Text(
                         '${items.length} 个项目',
                         style: TextStyle(
@@ -48,14 +42,12 @@ class BookmarksPage extends StatelessWidget {
                         ),
                       ),
                     ),
-                  ),
-              ],
             ),
             if (items.isEmpty)
               SliverFillRemaining(
                 hasScrollBody: false,
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 56),
+                  padding: const EdgeInsets.only(top: 44),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [

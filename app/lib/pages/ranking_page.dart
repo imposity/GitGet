@@ -10,6 +10,7 @@ import '../services/translation_service.dart';
 import '../theme/x_theme.dart';
 import '../utils/image_url_helper.dart';
 import '../widgets/glass_widgets.dart';
+import '../widgets/large_title_bar.dart';
 import '../widgets/repo_card.dart' show parseHexColor;
 import '../widgets/smart_image.dart';
 import '../widgets/translatable_text.dart';
@@ -62,26 +63,21 @@ class _RankingPageState extends State<RankingPage> {
   Widget build(BuildContext context) {
     final xc = XColors(Theme.of(context).brightness == Brightness.dark);
     final items = _feed?.items ?? const <RepoItem>[];
+    final topInset = MediaQuery.paddingOf(context).top;
 
     return RefreshIndicator(
       color: xc.accent,
       backgroundColor: xc.cell,
+      edgeOffset: topInset + 52,
+      displacement: 26,
       onRefresh: () => _loadPeriod(_period, forceRefresh: true),
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          SliverAppBar.large(
-            pinned: true,
-            backgroundColor: xc.bg,
-            surfaceTintColor: Colors.transparent,
-            shadowColor: Colors.transparent,
-            elevation: 0,
-            scrolledUnderElevation: 0,
-            title: const Text('趋势'),
-          ),
+          const LargeTitleBar(title: '趋势'),
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
               child: _buildSegmented(xc),
             ),
           ),

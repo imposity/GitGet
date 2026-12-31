@@ -6,6 +6,7 @@ import '../services/bookmark_service.dart';
 import '../services/repo_service.dart';
 import '../services/translation_service.dart';
 import '../theme/x_theme.dart';
+import '../widgets/large_title_bar.dart';
 import '../widgets/repo_card.dart';
 import 'detail_page.dart';
 
@@ -38,6 +39,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
 
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
   final List<RepoItem> _items = [];
   final Set<String> _seenOnCurrentSession = {};
   final Set<String> _lastRefreshIds = {};
@@ -60,6 +62,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
       ..removeListener(_onScroll)
       ..dispose();
     _searchController.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -171,19 +174,16 @@ class _DiscoverPageState extends State<DiscoverPage> {
       color: xc.accent,
       backgroundColor: xc.cell,
       edgeOffset: topInset + 52,
+      displacement: 26,
       onRefresh: () => _loadInitial(isRefresh: true),
       child: CustomScrollView(
         controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          SliverAppBar.large(
-            pinned: true,
-            backgroundColor: xc.bg,
-            surfaceTintColor: Colors.transparent,
-            shadowColor: Colors.transparent,
-            elevation: 0,
-            scrolledUnderElevation: 0,
-            title: const Text('GitGet'),
+          LargeTitleBar(
+            title: 'GitGet',
+            trailingRevealsOnCollapse: true,
+            trailing: _buildSearchShortcut(xc),
           ),
           SliverToBoxAdapter(child: _buildHeaderControls(xc)),
           if (_loading)
@@ -306,104 +306,141 @@ class _DiscoverPageState extends State<DiscoverPage> {
     );
   }
 
+  Widget _buildSearchShortcut(XColors xc) {
+    return Semantics(
+      button: true,
+      label: '搜索',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          if (_scrollController.hasClients && _scrollController.offset > 0) {
+            _scrollController.animateTo(
+              0,
+              duration: const Duration(milliseconds: 320),
+              curve: Curves.easeOutCubic,
+            );
+          }
+          Future.delayed(const Duration(milliseconds: 220), () {
+            if (mounted) _searchFocus.requestFocus();
+          });
+        },
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(color: xc.fill, shape: BoxShape.circle),
+          alignment: Alignment.center,
+          child: Icon(
+            Icons.search_rounded,
+            size: 19,
+            color: xc.textPrimary,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildHeaderControls(XColors xc) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Container(
-            height: 40,
-            decoration: BoxDecoration(
-              color: xc.fill,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: TextField(
-              controller: _searchController,
-              onChanged: (v) => setState(() => _searchQuery = v),
-              textInputAction: TextInputAction.search,
-              style: TextStyle(fontSize: 16, color: xc.textPrimary),
-              decoration: InputDecoration(
-                isDense: true,
-                border: InputBorder.none,
-                hintText: '搜索项目、语言或标签',
-                hintStyle: TextStyle(
-                  fontSize: 16,
-                  color: xc.textSecondary.withValues(alpha: 0.75),
-                ),
-                prefixIcon: Icon(
-                  Icons.search_rounded,
-                  size: 19,
-                  color: xc.textSecondary,
-                ),
-                prefixIconConstraints: const BoxConstraints(
-                  minWidth: 38,
-                  minHeight: 20,
-                ),
-                suffixIcon: _searchQuery.isEmpty
-                    ? null
-                    : GestureDetector(
-                        onTap: () {
-                          _searchController.clear();
-                          setState(() => _searchQuery = '');
-                        },
-                        child: Icon(
-                          Icons.cancel_rounded,
-                          size: 17,
-                          color: xc.textTertiary,
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Container(
+              height: 40,
+              decoration: BoxDecoration(
+                color: xc.fill,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: TextField(
+                controller: _searchController,
+                focusNode: _searchFocus,
+                onChanged: (v) => setState(() => _searchQuery = v),
+                textInputAction: TextInputAction.search,
+                style: TextStyle(fontSize: 16, color: xc.textPrimary),
+                decoration: InputDecoration(
+                  isDense: true,
+                  border: InputBorder.none,
+                  hintText: '搜索项目、语言或标签',
+                  hintStyle: TextStyle(
+                    fontSize: 16,
+                    color: xc.textSecondary.withValues(alpha: 0.75),
+                  ),
+                  prefixIcon: Icon(
+                    Icons.search_rounded,
+                    size: 19,
+                    color: xc.textSecondary,
+                  ),
+                  prefixIconConstraints: const BoxConstraints(
+                    minWidth: 38,
+                    minHeight: 20,
+                  ),
+                  suffixIcon: _searchQuery.isEmpty
+                      ? null
+                      : GestureDetector(
+                          onTap: () {
+                            _searchController.clear();
+                            setState(() => _searchQuery = '');
+                          },
+                          child: Icon(
+                            Icons.cancel_rounded,
+                            size: 17,
+                            color: xc.textTertiary,
+                          ),
                         ),
-                      ),
-                suffixIconConstraints: const BoxConstraints(
-                  minWidth: 34,
-                  minHeight: 20,
+                  suffixIconConstraints: const BoxConstraints(
+                    minWidth: 34,
+                    minHeight: 20,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
                 ),
-                contentPadding: const EdgeInsets.symmetric(vertical: 10),
               ),
             ),
           ),
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 34,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            itemCount: _categories.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
-            itemBuilder: (context, index) {
-              final cat = _categories[index];
-              final active = cat == _selectedCategory;
-              return GestureDetector(
-                onTap: () {
-                  if (active) return;
-                  setState(() => _selectedCategory = cat);
-                  _loadInitial(isRefresh: false);
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: active ? xc.textPrimary : xc.fill,
-                    borderRadius: BorderRadius.circular(17),
-                  ),
-                  child: Text(
-                    cat,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                      letterSpacing: -0.1,
-                      color: active ? xc.bg : xc.textSecondary,
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 34,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              itemCount: _categories.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                final cat = _categories[index];
+                final active = cat == _selectedCategory;
+                return GestureDetector(
+                  onTap: () {
+                    if (active) return;
+                    setState(() => _selectedCategory = cat);
+                    _loadInitial(isRefresh: false);
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: active ? xc.textPrimary : xc.fill,
+                      borderRadius: BorderRadius.circular(17),
+                    ),
+                    child: Text(
+                      cat,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                        letterSpacing: -0.1,
+                        color: active ? xc.bg : xc.textSecondary,
+                      ),
                     ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
-        ),
-        const SizedBox(height: 10),
-      ],
+          const SizedBox(height: 10),
+        ],
+      ),
     );
   }
 }
