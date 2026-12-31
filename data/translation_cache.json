@@ -40,5 +40,15 @@
   "Wan-Video/Wan2.2::5cf51f937be4": "Wan：开放且先进的大规模视频生成模型",
   "unslothai/unsloth::9ff07f3467fe": "在本地运行和训练法学硕士和扩散模型。支持 GGUF、MLX、Qwen4、DeepSeek-V4.1、Gemma 4、FLUX 等。",
   "mvanhorn/last30days-skill::eefb6e9ee596": "排名第一的代理社交搜索引擎。 AI 代理技能可研究 Reddit、X、YouTube、TikTok、HN、Polymarket 和 15+ 来源中的任何主题。",
-  "shinyobjectz/raea::f9210b3c6e08": "渲染任何引擎：告诉你的人工智能要做什么。 TypeScript 中的视频、动态图形、3D 和游戏，以及 Solid 和 Three.js，在您自己的 GPU 上渲染。 macOS、Linux 和 Windows。"
+  "shinyobjectz/raea::f9210b3c6e08": "渲染任何引擎：告诉你的人工智能要做什么。 TypeScript 中的视频、动态图形、3D 和游戏，以及 Solid 和 Three.js，在您自己的 GPU 上渲染。 macOS、Linux 和 Windows。",
+  "OpenBMB/VoxCPM::c1c9448f1adb": "VoxCPM2：用于多语言语音生成、创意语音设计和逼真克隆的无分词器 TTS",
+  "thisnick/agent-wechat::6b2d38c5df54": "暂停了。更新：thisnick.me/updates",
+  "coreyhaines31/marketingskills::9b4d064a6baf": "Claude Code 和 AI 代理的营销技巧。 CRO、文案、SEO、分析和增长工程。",
+  "firecrawl/firecrawl::78be487a730c": "Firecrawl 是让您的座席变得更聪明的知识基础设施。它将您的代理连接到网络以及我们的图书馆 Alexandria。",
+  "obra/superpowers::406416e89aff": "有效的代理技能框架和软件开发方法。",
+  "physicsdolphin/nv-uefi-unlocker::86bec5add86d": "适用于 Windows Linux Hackintosh 和所有 EFI 可启动系统 (Rust) 的 UEFI 预驱动程序 NVIDIA GPU 解锁器（SS+rebar+GPC/TPC 等）：SEC2 洗涤器 -> FWSEC/WPR2 -> 签名启动器 -> 通用任意 PLM 攻击 falcgen 有效负载。在大多数 RTX 20 30 40 和 GTX 16 系列上经过验证。",
+  "yushui2022/Moltskin-Browser::e52111866a76": "基于修补的 Chromium 构建的开源反检测指纹浏览器 — 用于 AI 代理的隔离配置文件、代理和本地运行时（Claude、GPT/Codex、Antigravity 和 MCP）。",
+  "sickn33/agentic-awesome-skills::e8e169efba39": "超过 4,039 个可重复使用的 AI 代理技能，适用于 Claude Code、Codex、Cursor 和 Gemini CLI。 AAS Core 添加了本地目录发现、代理拥有的选择和计划预览。 CLI、MCP 和插件。",
+  "togg53192-cmd/jailbreaks::4bc145a005c3": "我所有越狱的列表",
+  "anhao/ai-pose-gallery-zh::a1d3862feb1d": "开源AI角色参考工作台和ComfyUI插件 - 4合1画廊，包含1,000个原始角色表（3视图+服装分解），姿势（深度），服装和肖像+ GPT图像，Gemini，Qwen，Doubao，PixAI和ComfyUI Studio（中文/ EN / ไทย）"
 }
