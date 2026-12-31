@@ -255,7 +255,7 @@ class _ProfilePageState extends State<ProfilePage> {
         return CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            const LargeTitleBar(title: '我的'),
+            const LargeTitleBar(),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 128),
               sliver: SliverList.list(

@@ -12,8 +12,12 @@ import '../theme/x_theme.dart';
 /// divider fades in once the bar is fully collapsed.
 ///
 /// Tapping the bar scrolls the enclosing scrollable back to the top.
+///
+/// When [title] is omitted the bar becomes a slim pinned top strip (only the
+/// status bar plus [barHeight]) that keeps [trailing] actions accessible
+/// without repeating the page name already shown in the bottom tab bar.
 class LargeTitleBar extends StatelessWidget {
-  final String title;
+  final String? title;
 
   /// Optional widget pinned to the trailing side of the compact bar row.
   final Widget? trailing;
@@ -29,7 +33,7 @@ class LargeTitleBar extends StatelessWidget {
 
   const LargeTitleBar({
     super.key,
-    required this.title,
+    this.title,
     this.trailing,
     this.trailingRevealsOnCollapse = false,
     this.barHeight = 44,
@@ -39,23 +43,27 @@ class LargeTitleBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final topInset = MediaQuery.paddingOf(context).top;
+    final hasTitle = title != null && title!.trim().isNotEmpty;
+    final effectiveExpanded = hasTitle ? expandedHeight : barHeight;
     return SliverPersistentHeader(
       pinned: true,
       delegate: _LargeTitleBarDelegate(
         title: title,
+        hasTitle: hasTitle,
         trailing: trailing,
         trailingRevealsOnCollapse: trailingRevealsOnCollapse,
         topInset: topInset,
         barHeight: barHeight,
         minExtent: topInset + barHeight,
-        maxExtent: topInset + expandedHeight,
+        maxExtent: topInset + effectiveExpanded,
       ),
     );
   }
 }
 
 class _LargeTitleBarDelegate extends SliverPersistentHeaderDelegate {
-  final String title;
+  final String? title;
+  final bool hasTitle;
   final Widget? trailing;
   final bool trailingRevealsOnCollapse;
   final double topInset;
@@ -67,6 +75,7 @@ class _LargeTitleBarDelegate extends SliverPersistentHeaderDelegate {
 
   const _LargeTitleBarDelegate({
     required this.title,
+    required this.hasTitle,
     required this.trailing,
     required this.trailingRevealsOnCollapse,
     required this.topInset,
@@ -94,16 +103,29 @@ class _LargeTitleBarDelegate extends SliverPersistentHeaderDelegate {
     final isDark = theme.brightness == Brightness.dark;
     final xc = XColors(isDark);
 
-    final range = (maxExtent - minExtent).clamp(1.0, double.infinity);
-    final t = (shrinkOffset / range).clamp(0.0, 1.0);
+    // With a title the collapse range is expandedHeight - barHeight; without
+    // one the bar is already at its minimum height, so fade the hairline in
+    // over the first part of the scroll instead.
+    final double t;
+    if (hasTitle) {
+      final range = (maxExtent - minExtent).clamp(1.0, double.infinity);
+      t = (shrinkOffset / range).clamp(0.0, 1.0);
+    } else {
+      final span = maxExtent.clamp(1.0, double.infinity);
+      t = (shrinkOffset / span).clamp(0.0, 1.0);
+    }
 
     // Large title fades out during the first half of the collapse; the compact
     // title fades in during the second half.
-    final largeOpacity = (1.0 - t / 0.55).clamp(0.0, 1.0);
-    final compactOpacity = Curves.easeOut.transform(
-      ((t - 0.45) / 0.55).clamp(0.0, 1.0),
-    );
-    final hairlineOpacity = ((t - 0.9) / 0.1).clamp(0.0, 1.0);
+    final largeOpacity = hasTitle ? (1.0 - t / 0.55).clamp(0.0, 1.0) : 0.0;
+    final compactOpacity = hasTitle
+        ? Curves.easeOut.transform(
+            ((t - 0.45) / 0.55).clamp(0.0, 1.0),
+          )
+        : 0.0;
+    final hairlineOpacity = hasTitle
+        ? ((t - 0.9) / 0.1).clamp(0.0, 1.0)
+        : (t / 0.25).clamp(0.0, 1.0);
 
     final largeStyle = theme.textTheme.headlineMedium?.copyWith(
       fontSize: 34,
@@ -120,7 +142,8 @@ class _LargeTitleBarDelegate extends SliverPersistentHeaderDelegate {
       color: xc.textPrimary,
     );
 
-    final trailingOpacity = trailingRevealsOnCollapse ? compactOpacity : 1.0;
+    final trailingOpacity =
+        (hasTitle && trailingRevealsOnCollapse) ? compactOpacity : 1.0;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -131,7 +154,7 @@ class _LargeTitleBarDelegate extends SliverPersistentHeaderDelegate {
           fit: StackFit.expand,
           children: [
             // Expanded large title, bottom aligned.
-            if (largeOpacity > 0)
+            if (hasTitle && largeOpacity > 0)
               Positioned(
                 left: 20,
                 right: 20,
@@ -143,7 +166,7 @@ class _LargeTitleBarDelegate extends SliverPersistentHeaderDelegate {
                       scale: 1 - 0.06 * t,
                       alignment: Alignment.bottomLeft,
                       child: Text(
-                        title,
+                        title!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: largeStyle,
@@ -153,25 +176,26 @@ class _LargeTitleBarDelegate extends SliverPersistentHeaderDelegate {
                 ),
               ),
             // Collapsed compact title, centered in the bar row.
-            Positioned(
-              top: topInset,
-              left: 64,
-              right: 64,
-              height: barHeight,
-              child: IgnorePointer(
-                child: Opacity(
-                  opacity: compactOpacity,
-                  child: Center(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: compactStyle,
+            if (hasTitle)
+              Positioned(
+                top: topInset,
+                left: 64,
+                right: 64,
+                height: barHeight,
+                child: IgnorePointer(
+                  child: Opacity(
+                    opacity: compactOpacity,
+                    child: Center(
+                      child: Text(
+                        title!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: compactStyle,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
             if (trailing != null)
               Positioned(
                 top: topInset,
@@ -207,6 +231,7 @@ class _LargeTitleBarDelegate extends SliverPersistentHeaderDelegate {
   @override
   bool shouldRebuild(covariant _LargeTitleBarDelegate oldDelegate) {
     return oldDelegate.title != title ||
+        oldDelegate.hasTitle != hasTitle ||
         oldDelegate.trailing != trailing ||
         oldDelegate.trailingRevealsOnCollapse != trailingRevealsOnCollapse ||
         oldDelegate.topInset != topInset ||

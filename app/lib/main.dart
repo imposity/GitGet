@@ -32,6 +32,7 @@ class _GitGetAppState extends State<GitGetApp> {
   final SettingsService _settingsService = SettingsService();
   int _currentIndex = 0;
   bool _onboardingShown = false;
+  bool _hideTabBar = false;
 
   @override
   void initState() {
@@ -76,6 +77,10 @@ class _GitGetAppState extends State<GitGetApp> {
                     bookmarkService: _bookmarkService,
                     translationService: _translationService,
                     settingsService: _settingsService,
+                    onSearchStateChanged: (active) {
+                      if (_hideTabBar == active) return;
+                      setState(() => _hideTabBar = active);
+                    },
                   ),
                   RankingPage(
                     repoService: _repoService,
@@ -114,57 +119,73 @@ class _GitGetAppState extends State<GitGetApp> {
                           children: pages,
                         ),
                         // Floating translucent tab bar (functional layer only).
+                        // Slides away while the discover page is searching.
                         Positioned(
                           left: 20,
                           right: 20,
                           bottom: 10,
                           child: SafeArea(
                             top: false,
-                            child: GlassPanel(
-                              borderRadius: BorderRadius.circular(28),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 6,
-                              ),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: _tabItem(
-                                      xc: xc,
-                                      index: 0,
-                                      icon: Icons.explore_outlined,
-                                      activeIcon: Icons.explore,
-                                      label: '发现',
+                            child: IgnorePointer(
+                              ignoring: _hideTabBar,
+                              child: AnimatedSlide(
+                                offset: _hideTabBar
+                                    ? const Offset(0, 1.6)
+                                    : Offset.zero,
+                                duration: const Duration(milliseconds: 220),
+                                curve: Curves.easeOutCubic,
+                                child: AnimatedOpacity(
+                                  opacity: _hideTabBar ? 0 : 1,
+                                  duration: const Duration(milliseconds: 160),
+                                  child: GlassPanel(
+                                    borderRadius: BorderRadius.circular(28),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 6,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: _tabItem(
+                                            xc: xc,
+                                            index: 0,
+                                            icon: Icons.explore_outlined,
+                                            activeIcon: Icons.explore,
+                                            label: '发现',
+                                          ),
+                                        ),
+                                        Expanded(
+                                          child: _tabItem(
+                                            xc: xc,
+                                            index: 1,
+                                            icon: Icons.leaderboard_outlined,
+                                            activeIcon:
+                                                Icons.leaderboard_rounded,
+                                            label: '趋势',
+                                          ),
+                                        ),
+                                        Expanded(
+                                          child: _tabItem(
+                                            xc: xc,
+                                            index: 2,
+                                            icon: Icons.bookmark_border_rounded,
+                                            activeIcon: Icons.bookmark_rounded,
+                                            label: '收藏',
+                                          ),
+                                        ),
+                                        Expanded(
+                                          child: _tabItem(
+                                            xc: xc,
+                                            index: 3,
+                                            icon: Icons.person_outline_rounded,
+                                            activeIcon: Icons.person_rounded,
+                                            label: '我的',
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                  Expanded(
-                                    child: _tabItem(
-                                      xc: xc,
-                                      index: 1,
-                                      icon: Icons.leaderboard_outlined,
-                                      activeIcon: Icons.leaderboard_rounded,
-                                      label: '趋势',
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: _tabItem(
-                                      xc: xc,
-                                      index: 2,
-                                      icon: Icons.bookmark_border_rounded,
-                                      activeIcon: Icons.bookmark_rounded,
-                                      label: '收藏',
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: _tabItem(
-                                      xc: xc,
-                                      index: 3,
-                                      icon: Icons.person_outline_rounded,
-                                      activeIcon: Icons.person_rounded,
-                                      label: '我的',
-                                    ),
-                                  ),
-                                ],
+                                ),
                               ),
                             ),
                           ),

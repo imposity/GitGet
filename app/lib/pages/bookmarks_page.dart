@@ -144,7 +144,6 @@ class _BookmarksPageState extends State<BookmarksPage> {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           slivers: [
             LargeTitleBar(
-              title: '收藏',
               trailing: items.isEmpty
                   ? null
                   : Padding(

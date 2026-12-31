@@ -75,7 +75,7 @@ class _RankingPageState extends State<RankingPage> {
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          const LargeTitleBar(title: '趋势'),
+          const LargeTitleBar(),
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),

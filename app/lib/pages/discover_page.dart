@@ -20,12 +20,18 @@ class DiscoverPage extends StatefulWidget {
   final TranslationService translationService;
   final SettingsService settingsService;
 
+  /// Reports whether the page is currently in search mode (search field
+  /// focused or search results / filters active) so the host can hide the
+  /// bottom navigation bar and restore it once search ends.
+  final ValueChanged<bool>? onSearchStateChanged;
+
   const DiscoverPage({
     super.key,
     required this.repoService,
     required this.bookmarkService,
     required this.translationService,
     required this.settingsService,
+    this.onSearchStateChanged,
   });
 
   @override
@@ -85,6 +91,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
   int? _filterStars;
   int? _filterDays;
   List<String> _hotKeywords = RepoService.defaultHotKeywords;
+  bool? _reportedSearchActive;
 
   @override
   void initState() {
@@ -112,6 +119,18 @@ class _DiscoverPageState extends State<DiscoverPage> {
     if (_searchFocused != _searchFocus.hasFocus) {
       setState(() => _searchFocused = _searchFocus.hasFocus);
     }
+  }
+
+  /// Notifies the host after the frame whenever search mode toggles.
+  void _reportSearchState(bool active) {
+    if (_reportedSearchActive == active) return;
+    _reportedSearchActive = active;
+    final callback = widget.onSearchStateChanged;
+    if (callback == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      callback(active);
+    });
   }
 
   Future<void> _loadHotKeywords() async {
@@ -191,6 +210,15 @@ class _DiscoverPageState extends State<DiscoverPage> {
       _filterDays = null;
       _resetSearchState();
     });
+  }
+
+  /// Leaves search mode completely: hides the keyboard, clears the query and
+  /// filters, and returns to the discover feed (restoring the tab bar).
+  void _exitSearch() {
+    _searchDebounce?.cancel();
+    _searchFocus.unfocus();
+    if (_searchQuery.trim().isEmpty && !_hasActiveFilters) return;
+    _clearSearch();
   }
 
   void _submitSuggestion(String query) {
@@ -524,42 +552,50 @@ class _DiscoverPageState extends State<DiscoverPage> {
     final topInset = MediaQuery.paddingOf(context).top;
     final searching = _searching;
     final showSuggestions = _searchFocused && !searching;
+    _reportSearchState(_searchFocused || searching);
 
-    return RefreshIndicator(
-      color: xc.accent,
-      backgroundColor: xc.cell,
-      edgeOffset: topInset + 52,
-      displacement: 26,
-      onRefresh: () {
-        if (searching) {
-          return _runSearch(_searchQuery, forceRefresh: true);
-        }
-        return _loadInitial(isRefresh: true);
+    return PopScope(
+      canPop: !_searchFocused && !searching,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        _exitSearch();
       },
-      child: CustomScrollView(
-        controller: _scrollController,
-        physics: const AlwaysScrollableScrollPhysics(),
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        slivers: [
-          LargeTitleBar(
-            title: 'GitGet',
-            trailingRevealsOnCollapse: true,
-            trailing: _buildSearchShortcut(xc),
-          ),
-          SliverToBoxAdapter(
-            child: _buildHeaderControls(
-              xc,
-              searching: searching,
-              showSuggestions: showSuggestions,
+      child: RefreshIndicator(
+        color: xc.accent,
+        backgroundColor: xc.cell,
+        edgeOffset: topInset + 52,
+        displacement: 26,
+        onRefresh: () {
+          if (searching) {
+            return _runSearch(_searchQuery, forceRefresh: true);
+          }
+          return _loadInitial(isRefresh: true);
+        },
+        child: CustomScrollView(
+          controller: _scrollController,
+          physics: const AlwaysScrollableScrollPhysics(),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: [
+            LargeTitleBar(
+              title: 'GitGet',
+              trailingRevealsOnCollapse: true,
+              trailing: _buildSearchShortcut(xc),
             ),
-          ),
-          if (showSuggestions)
-            ..._buildSuggestionsSlivers(xc)
-          else if (searching)
-            ..._buildSearchSlivers(xc)
-          else
-            ..._buildDiscoverSlivers(xc),
-        ],
+            SliverToBoxAdapter(
+              child: _buildHeaderControls(
+                xc,
+                searching: searching,
+                showSuggestions: showSuggestions,
+              ),
+            ),
+            if (showSuggestions)
+              ..._buildSuggestionsSlivers(xc)
+            else if (searching)
+              ..._buildSearchSlivers(xc)
+            else
+              ..._buildDiscoverSlivers(xc),
+          ],
+        ),
       ),
     );
   }
@@ -888,7 +924,9 @@ class _DiscoverPageState extends State<DiscoverPage> {
         animation: widget.bookmarkService,
         builder: (context, _) {
           return SliverPadding(
-            padding: const EdgeInsets.only(top: 4, bottom: 128),
+            // The bottom tab bar is hidden while searching, so less tail
+            // padding is needed below the last result.
+            padding: const EdgeInsets.only(top: 4, bottom: 48),
             sliver: SliverList.builder(
               itemCount: items.length + (showFooter ? 1 : 0),
               itemBuilder: (context, index) {
@@ -1282,10 +1320,20 @@ class _DiscoverPageState extends State<DiscoverPage> {
                     minWidth: 38,
                     minHeight: 20,
                   ),
-                  suffixIcon: (_searchQuery.isEmpty && !_hasActiveFilters)
+                  suffixIcon: (!_searchFocused &&
+                          _searchQuery.isEmpty &&
+                          !_hasActiveFilters)
                       ? null
                       : GestureDetector(
-                          onTap: _clearSearch,
+                          onTap: () {
+                            if (_searchQuery.trim().isEmpty &&
+                                !_hasActiveFilters) {
+                              // Focused but empty: tapping X exits search.
+                              _searchFocus.unfocus();
+                            } else {
+                              _clearSearch();
+                            }
+                          },
                           behavior: HitTestBehavior.opaque,
                           child: Icon(
                             Icons.cancel_rounded,
