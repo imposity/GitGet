@@ -32,7 +32,10 @@ class _GitGetAppState extends State<GitGetApp> {
   final SettingsService _settingsService = SettingsService();
   int _currentIndex = 0;
   bool _onboardingShown = false;
-  bool _hideTabBar = false;
+  bool _discoverSearching = false;
+  bool _bookmarksSearching = false;
+
+  bool get _hideTabBar => _discoverSearching || _bookmarksSearching;
 
   @override
   void initState() {
@@ -78,8 +81,8 @@ class _GitGetAppState extends State<GitGetApp> {
                     translationService: _translationService,
                     settingsService: _settingsService,
                     onSearchStateChanged: (active) {
-                      if (_hideTabBar == active) return;
-                      setState(() => _hideTabBar = active);
+                      if (_discoverSearching == active) return;
+                      setState(() => _discoverSearching = active);
                     },
                   ),
                   RankingPage(
@@ -93,6 +96,10 @@ class _GitGetAppState extends State<GitGetApp> {
                     translationService: _translationService,
                     settingsService: _settingsService,
                     repoService: _repoService,
+                    onSearchStateChanged: (active) {
+                      if (_bookmarksSearching == active) return;
+                      setState(() => _bookmarksSearching = active);
+                    },
                   ),
                   ProfilePage(
                     settingsService: _settingsService,
@@ -119,7 +126,7 @@ class _GitGetAppState extends State<GitGetApp> {
                           children: pages,
                         ),
                         // Floating translucent tab bar (functional layer only).
-                        // Slides away while the discover page is searching.
+                        // Slides away while the active page is searching.
                         Positioned(
                           left: 20,
                           right: 20,
