@@ -1,8 +1,4 @@
 {
-  "infiniflow/ragflow|avatar": {
-    "src": "https://avatars.githubusercontent.com/u/8089971?s=40&v=4",
-    "file": "images/avatars/avatar-376f3dbc24ae-3ea80d9f.webp"
-  },
   "0x0funky/agent-sprite-forge|avatar": {
     "src": "https://avatars.githubusercontent.com/u/148287731?s=40&v=4",
     "file": "images/avatars/avatar-ceb388973470-3c74e659.webp"
@@ -14,10 +10,6 @@
   "mattpocock/skills|avatar": {
     "src": "https://avatars.githubusercontent.com/u/28293365?s=40&v=4",
     "file": "images/avatars/avatar-6ef6a81d18c4-5d92cb87.webp"
-  },
-  "thisnick/agent-wechat|avatar": {
-    "src": "https://avatars.githubusercontent.com/u/11659178?s=40&v=4",
-    "file": "images/avatars/avatar-0c3da3ba8886-a2ad5a18.webp"
   },
   "Panniantong/Agent-Reach|avatar": {
     "src": "https://avatars.githubusercontent.com/u/73925474?s=40&v=4",
@@ -31,17 +23,9 @@
     "src": "https://raw.githubusercontent.com/Panniantong/Agent-Reach/HEAD/docs/assets/sponsors/brightdata.png",
     "file": "images/covers/cover-de427e78f1c2-c31e2328.webp"
   },
-  "infiniflow/ragflow|cover": {
-    "src": "https://raw.githubusercontent.com/infiniflow/ragflow-docs/refs/heads/image/image/ragflow-octoverse.png",
-    "file": "images/covers/cover-376f3dbc24ae-664039a9.webp"
-  },
   "Thysrael/Horizon|cover": {
     "src": "https://raw.githubusercontent.com/Thysrael/Horizon/HEAD/docs/assets/overview_en.png",
     "file": "images/covers/cover-0c9630cdf81e-ad9590d1.webp"
-  },
-  "infiniflow/ragflow|gallery3": {
-    "src": "https://raw.githubusercontent.com/infiniflow/ragflow-docs/main/images/structure.jpg",
-    "file": "images/gallery/gallery3-376f3dbc24ae-09cd2396.webp"
   },
   "Panniantong/Agent-Reach|gallery1": {
     "src": "https://raw.githubusercontent.com/Panniantong/Agent-Reach/HEAD/docs/assets/sponsors/rapidproxy.png",
@@ -52,36 +36,16 @@
     "file": "images/covers/cover-ceb388973470-b0e588a6.webp"
   },
   "BitterSecurity/Decepticon|cover": {
-    "src": "https://raw.githubusercontent.com/BitterSecurity/Decepticon/HEAD/assets/web-preview/01-workspace.png",
-    "file": "images/covers/cover-9e7c877216bc-9fbd7909.webp"
-  },
-  "pbakaus/impeccable|avatar": {
-    "src": "https://avatars.githubusercontent.com/u/43004?s=40&v=4",
-    "file": "images/avatars/avatar-b3881fe4302c-8c911077.webp"
+    "src": "https://raw.githubusercontent.com/BitterSecurity/Decepticon/HEAD/assets/web-preview/02-operation-plan.png",
+    "file": "images/covers/cover-9e7c877216bc-3fc55096.webp"
   },
   "Panniantong/Agent-Reach|gallery2": {
     "src": "https://raw.githubusercontent.com/Panniantong/Agent-Reach/HEAD/docs/assets/sponsors/browseract.png",
     "file": "images/gallery/gallery2-de427e78f1c2-e38e9b43.webp"
   },
-  "pbakaus/impeccable|cover": {
-    "src": "https://raw.githubusercontent.com/pbakaus/impeccable/main/docs/images/readme-without.webp",
-    "file": "images/covers/cover-b3881fe4302c-54808373.webp"
-  },
   "Thysrael/Horizon|gallery1": {
     "src": "https://raw.githubusercontent.com/Thysrael/Horizon/HEAD/docs/assets/one_news_en.png",
     "file": "images/gallery/gallery1-0c9630cdf81e-b8fe6a6b.webp"
-  },
-  "NousResearch/hermes-agent|avatar": {
-    "src": "https://avatars.githubusercontent.com/u/127238744?s=40&v=4",
-    "file": "images/avatars/avatar-2586e7dba2b2-fdab9799.webp"
-  },
-  "NVIDIA/NOCA|avatar": {
-    "src": "https://avatars.githubusercontent.com/u/145064993?s=40&v=4",
-    "file": "images/avatars/avatar-5ae9756c7a5a-51d9fd8b.webp"
-  },
-  "pbakaus/impeccable|gallery1": {
-    "src": "https://raw.githubusercontent.com/pbakaus/impeccable/main/docs/images/readme-with.webp",
-    "file": "images/gallery/gallery1-b3881fe4302c-61b1ac46.webp"
   },
   "Panniantong/Agent-Reach|gallery3": {
     "src": "https://raw.githubusercontent.com/Panniantong/Agent-Reach/HEAD/docs/wechat-group-qr.jpg",
@@ -92,12 +56,8 @@
     "file": "images/avatars/avatar-9db07d0be7c6-2cde5981.webp"
   },
   "BitterSecurity/Decepticon|gallery1": {
-    "src": "https://raw.githubusercontent.com/BitterSecurity/Decepticon/HEAD/assets/web-preview/02-operation-plan.png",
-    "file": "images/gallery/gallery1-9e7c877216bc-d6ba0f68.webp"
-  },
-  "hacksider/Deep-Live-Cam|avatar": {
-    "src": "https://avatars.githubusercontent.com/u/1267200?s=40&v=4",
-    "file": "images/avatars/avatar-61fdc521a81d-847ebd95.webp"
+    "src": "https://raw.githubusercontent.com/BitterSecurity/Decepticon/HEAD/assets/web-preview/03-browser-view.png",
+    "file": "images/gallery/gallery1-9e7c877216bc-fc69d265.webp"
   },
   "Leonxlnx/cinetic|avatar": {
     "src": "https://avatars.githubusercontent.com/u/81847?s=40&v=4",
@@ -108,24 +68,20 @@
     "file": "images/covers/cover-9db07d0be7c6-bfc3c4dc.webp"
   },
   "BitterSecurity/Decepticon|gallery2": {
-    "src": "https://raw.githubusercontent.com/BitterSecurity/Decepticon/HEAD/assets/web-preview/03-browser-view.png",
-    "file": "images/gallery/gallery2-9e7c877216bc-faacec53.webp"
+    "src": "https://raw.githubusercontent.com/BitterSecurity/Decepticon/HEAD/assets/readme/decepticon-hero.webp",
+    "file": "images/gallery/gallery2-9e7c877216bc-00b0f158.webp"
   },
   "nextlevelbuilder/ui-ux-pro-max-skill|avatar": {
     "src": "https://avatars.githubusercontent.com/u/81847?s=40&v=4",
     "file": "images/avatars/avatar-c6cf066bb876-4d94b13b.webp"
   },
   "BitterSecurity/Decepticon|gallery3": {
-    "src": "https://raw.githubusercontent.com/BitterSecurity/Decepticon/HEAD/assets/readme/decepticon-hero.webp",
-    "file": "images/gallery/gallery3-9e7c877216bc-0e33535c.webp"
+    "src": "https://raw.githubusercontent.com/BitterSecurity/Decepticon/HEAD/assets/readme/decepticon-demo-1.webp",
+    "file": "images/gallery/gallery3-9e7c877216bc-0552f208.webp"
   },
   "Thysrael/Horizon|gallery2": {
     "src": "https://raw.githubusercontent.com/Thysrael/Horizon/HEAD/docs/assets/terminal_log.png",
     "file": "images/gallery/gallery2-0c9630cdf81e-57604c46.webp"
-  },
-  "hacksider/Deep-Live-Cam|cover": {
-    "src": "https://github.com/user-attachments/assets/af825228-852c-411b-b787-ffd9aac72fc6",
-    "file": "images/covers/cover-61fdc521a81d-100dae52.webp"
   },
   "Gamer92000/echo-dot-assist|avatar": {
     "src": "https://avatars.githubusercontent.com/u/42619277?s=40&v=4",
@@ -190,10 +146,6 @@
   "google-gemini/gemini-skills|avatar": {
     "src": "https://avatars.githubusercontent.com/u/32632186?s=40&v=4",
     "file": "images/avatars/avatar-4daf8da3273f-fbb14c2e.webp"
-  },
-  "hacksider/Deep-Live-Cam|gallery3": {
-    "src": "https://github.com/user-attachments/assets/fa2cdf79-c933-4b93-844a-b087192261ed",
-    "file": "images/gallery/gallery3-61fdc521a81d-451d4fe7.webp"
   },
   "mksglu/context-mode|avatar": {
     "src": "https://avatars.githubusercontent.com/u/6067714?s=40&v=4",
@@ -327,93 +279,49 @@
     "src": "https://raw.githubusercontent.com/stablyai/orca/HEAD/docs/assets/readme-features/chat-or-terminal.poster.jpg",
     "file": "images/gallery/gallery3-03c47eefbe9d-c4149747.webp"
   },
-  "NousResearch/hermes-agent|cover": {
-    "src": "https://raw.githubusercontent.com/NousResearch/hermes-agent/HEAD/assets/banner.png",
-    "file": "images/covers/cover-2586e7dba2b2-51af157f.webp"
-  },
-  "NousResearch/hermes-agent|gallery1": {
-    "src": "https://raw.githubusercontent.com/NousResearch/hermes-agent/HEAD/assets/google-play-badge.png",
-    "file": "images/gallery/gallery1-2586e7dba2b2-2a218267.webp"
-  },
-  "obra/superpowers|avatar": {
-    "src": "https://avatars.githubusercontent.com/u/45416?s=40&v=4",
-    "file": "images/avatars/avatar-1e49a71d3f4c-56580cb7.webp"
-  },
-  "coreyhaines31/marketingskills|avatar": {
-    "src": "https://avatars.githubusercontent.com/u/34802794?s=40&v=4",
-    "file": "images/avatars/avatar-ed5355c7eb11-b436d6a0.webp"
-  },
   "firecrawl/firecrawl|avatar": {
     "src": "https://avatars.githubusercontent.com/u/66118807?s=40&v=4",
     "file": "images/avatars/avatar-9c1a78a9030d-6db088f2.webp"
-  },
-  "OpenBMB/VoxCPM|avatar": {
-    "src": "https://avatars.githubusercontent.com/u/63361337?s=40&v=4",
-    "file": "images/avatars/avatar-1c5ca40e1bde-2066ddad.webp"
-  },
-  "yushui2022/Moltskin-Browser|avatar": {
-    "src": "https://avatars.githubusercontent.com/u/117440161?s=40&v=4",
-    "file": "images/avatars/avatar-947b6c9f9ede-c75f323d.webp"
   },
   "physicsdolphin/nv-uefi-unlocker|avatar": {
     "src": "https://avatars.githubusercontent.com/u/93106514?s=40&v=4",
     "file": "images/avatars/avatar-667eb743d2dd-aa39adce.webp"
   },
-  "OpenBMB/VoxCPM|cover": {
-    "src": "https://raw.githubusercontent.com/OpenBMB/VoxCPM/HEAD/assets/voxcpm_logo.png",
-    "file": "images/covers/cover-1c5ca40e1bde-36fe22f5.webp"
-  },
   "firecrawl/firecrawl|cover": {
     "src": "https://raw.githubusercontent.com/firecrawl/firecrawl/main/img/open-source-cloud.png",
     "file": "images/covers/cover-9c1a78a9030d-c118c1d2.webp"
-  },
-  "OpenBMB/VoxCPM|gallery1": {
-    "src": "https://raw.githubusercontent.com/OpenBMB/VoxCPM/HEAD/assets/feishu-logo.png",
-    "file": "images/gallery/gallery1-1c5ca40e1bde-febfb13c.webp"
-  },
-  "togg53192-cmd/jailbreaks|avatar": {
-    "src": "https://avatars.githubusercontent.com/u/222877182?s=40&v=4",
-    "file": "images/avatars/avatar-490cf5d21060-42e3742a.webp"
   },
   "firecrawl/firecrawl|gallery1": {
     "src": "https://raw.githubusercontent.com/firecrawl/firecrawl/main/img/firecrawl_logo.png",
     "file": "images/gallery/gallery1-9c1a78a9030d-9f74fa81.webp"
   },
   "physicsdolphin/nv-uefi-unlocker|cover": {
-    "src": "https://raw.githubusercontent.com/physicsdolphin/nv-uefi-unlocker/HEAD/docs/evidence/bilibili-2026-11-02/318661261937-1.png",
-    "file": "images/covers/cover-667eb743d2dd-c0f0e768.webp"
-  },
-  "OpenBMB/VoxCPM|gallery2": {
-    "src": "https://raw.githubusercontent.com/OpenBMB/VoxCPM/HEAD/assets/discord-logo.png",
-    "file": "images/gallery/gallery2-1c5ca40e1bde-d98ab68b.webp"
+    "src": "https://raw.githubusercontent.com/physicsdolphin/nv-uefi-unlocker/HEAD/docs/tools/unlock-capability.png",
+    "file": "images/covers/cover-667eb743d2dd-845784a1.webp"
   },
   "anhao/ai-pose-gallery-zh|avatar": {
     "src": "https://avatars.githubusercontent.com/u/9844218?s=40&v=4",
     "file": "images/avatars/avatar-06917fa6f829-f4b3be5d.webp"
   },
   "physicsdolphin/nv-uefi-unlocker|gallery1": {
-    "src": "https://raw.githubusercontent.com/physicsdolphin/nv-uefi-unlocker/HEAD/docs/evidence/bilibili-2026-11-02/322392362704-2.png",
-    "file": "images/gallery/gallery1-667eb743d2dd-ecdb8131.webp"
+    "src": "https://raw.githubusercontent.com/physicsdolphin/nv-uefi-unlocker/HEAD/docs/evidence/bilibili-2026-11-02/318661261937-1.png",
+    "file": "images/gallery/gallery1-667eb743d2dd-a88b8ac6.webp"
   },
   "anhao/ai-pose-gallery-zh|cover": {
     "src": "https://raw.githubusercontent.com/anhao/ai-pose-gallery-zh/HEAD/docs/preview.jpg",
     "file": "images/covers/cover-06917fa6f829-6293fde8.webp"
   },
   "physicsdolphin/nv-uefi-unlocker|gallery2": {
-    "src": "https://raw.githubusercontent.com/physicsdolphin/nv-uefi-unlocker/HEAD/docs/evidence/bilibili-2026-11-02/318513166865-1.png",
-    "file": "images/gallery/gallery2-667eb743d2dd-43180c33.webp"
-  },
-  "yushui2022/Moltskin-Browser|cover": {
-    "src": "https://raw.githubusercontent.com/yushui2022/Moltskin-Browser/HEAD/docs/screenshots/product-showcase.png",
-    "file": "images/covers/cover-947b6c9f9ede-dd9084a7.webp"
+    "src": "https://raw.githubusercontent.com/physicsdolphin/nv-uefi-unlocker/HEAD/docs/evidence/bilibili-2026-11-02/322392362704-2.png",
+    "file": "images/gallery/gallery2-667eb743d2dd-ecdb8131.webp"
   },
   "anhao/ai-pose-gallery-zh|gallery1": {
     "src": "https://raw.githubusercontent.com/anhao/ai-pose-gallery-zh/HEAD/docs/characters.jpg",
     "file": "images/gallery/gallery1-06917fa6f829-7017704d.webp"
   },
   "physicsdolphin/nv-uefi-unlocker|gallery3": {
-    "src": "https://raw.githubusercontent.com/physicsdolphin/nv-uefi-unlocker/HEAD/docs/evidence/bilibili-2026-11-02/322273213728-1.png",
-    "file": "images/gallery/gallery3-667eb743d2dd-59b366cc.webp"
+    "src": "https://raw.githubusercontent.com/physicsdolphin/nv-uefi-unlocker/HEAD/docs/evidence/bilibili-2026-11-02/318513166865-1.png",
+    "file": "images/gallery/gallery3-667eb743d2dd-43180c33.webp"
   },
   "sickn33/agentic-awesome-skills|avatar": {
     "src": "https://avatars.githubusercontent.com/u/184072420?s=40&v=4",
@@ -423,20 +331,72 @@
     "src": "https://raw.githubusercontent.com/anhao/ai-pose-gallery-zh/HEAD/docs/studio.jpg",
     "file": "images/gallery/gallery2-06917fa6f829-c62529db.webp"
   },
-  "OpenBMB/VoxCPM|gallery3": {
-    "src": "https://raw.githubusercontent.com/OpenBMB/VoxCPM/HEAD/assets/voxcpm2_model.png",
-    "file": "images/gallery/gallery3-1c5ca40e1bde-3da8d2be.webp"
-  },
-  "yushui2022/Moltskin-Browser|gallery1": {
-    "src": "https://raw.githubusercontent.com/yushui2022/Moltskin-Browser/HEAD/docs/qq-group-qr.png",
-    "file": "images/gallery/gallery1-947b6c9f9ede-27aa294d.webp"
-  },
   "anhao/ai-pose-gallery-zh|gallery3": {
     "src": "https://raw.githubusercontent.com/anhao/ai-pose-gallery-zh/HEAD/docs/mobile.jpg",
     "file": "images/gallery/gallery3-06917fa6f829-1da716e2.webp"
   },
-  "yushui2022/Moltskin-Browser|gallery2": {
-    "src": "https://raw.githubusercontent.com/yushui2022/Moltskin-Browser/HEAD/docs/wechat-group-3-qr.png",
-    "file": "images/gallery/gallery2-947b6c9f9ede-2f1f6963.webp"
+  "KeygraphHQ/shannon|avatar": {
+    "src": "https://avatars.githubusercontent.com/u/178829317?s=40&v=4",
+    "file": "images/avatars/avatar-afc9060f1d30-cd080367.webp"
+  },
+  "soxoj/maigret|avatar": {
+    "src": "https://avatars.githubusercontent.com/u/31013580?s=40&v=4",
+    "file": "images/avatars/avatar-7d6728a71adf-b61b51ab.webp"
+  },
+  "hatchet-dev/hatchet|avatar": {
+    "src": "https://avatars.githubusercontent.com/in/29110?s=40&v=4",
+    "file": "images/avatars/avatar-97c3f2d8b0ea-32883088.webp"
+  },
+  "shinyobjectz/raea|avatar": {
+    "src": "https://avatars.githubusercontent.com/u/198368214?s=40&v=4",
+    "file": "images/avatars/avatar-2c75d1b95a5e-1a330fd1.webp"
+  },
+  "bytedance/deer-flow|avatar": {
+    "src": "https://avatars.githubusercontent.com/u/219644?s=40&v=4",
+    "file": "images/avatars/avatar-4d3cff465db5-d990115e.webp"
+  },
+  "OpenBMB/MiniCPM-o|avatar": {
+    "src": "https://avatars.githubusercontent.com/u/28106858?s=40&v=4",
+    "file": "images/avatars/avatar-3b9c6df58592-5f24ff73.webp"
+  },
+  "soxoj/maigret|cover": {
+    "src": "https://raw.githubusercontent.com/soxoj/maigret/main/static/report_alexaimephotography_html_screenshot.png",
+    "file": "images/covers/cover-7d6728a71adf-ce5fed50.webp"
+  },
+  "google/or-tools|avatar": {
+    "src": "https://avatars.githubusercontent.com/u/4030234?s=40&v=4",
+    "file": "images/avatars/avatar-a528187f0d1e-6098aa29.webp"
+  },
+  "soxoj/maigret|gallery1": {
+    "src": "https://raw.githubusercontent.com/soxoj/maigret/main/static/report_alexaimephotography_xmind_screenshot.png",
+    "file": "images/gallery/gallery1-7d6728a71adf-56666e30.webp"
+  },
+  "OpenBMB/MiniCPM-o|cover": {
+    "src": "https://raw.githubusercontent.com/OpenBMB/MiniCPM-o/HEAD/assets/minicpmo5dot5/duplex_table.png",
+    "file": "images/covers/cover-3b9c6df58592-1bf6c138.webp"
+  },
+  "soxoj/maigret|gallery2": {
+    "src": "https://raw.githubusercontent.com/soxoj/maigret/main/static/web_interface_screenshot_start.png",
+    "file": "images/gallery/gallery2-7d6728a71adf-c3443325.webp"
+  },
+  "artemnovitckii/claude-animation-skills|avatar": {
+    "src": "https://avatars.githubusercontent.com/u/81847?s=40&v=4",
+    "file": "images/avatars/avatar-b9e6c096a293-4d94b13b.webp"
+  },
+  "soxoj/maigret|gallery3": {
+    "src": "https://raw.githubusercontent.com/soxoj/maigret/main/static/web_interface_screenshot.png",
+    "file": "images/gallery/gallery3-7d6728a71adf-4e4f3eb2.webp"
+  },
+  "OpenBMB/MiniCPM-o|gallery1": {
+    "src": "https://raw.githubusercontent.com/OpenBMB/MiniCPM-o/HEAD/assets/minicpmo5dot5/simplex_table_1.png",
+    "file": "images/gallery/gallery1-3b9c6df58592-5bebd7f7.webp"
+  },
+  "OpenBMB/MiniCPM-o|gallery2": {
+    "src": "https://raw.githubusercontent.com/OpenBMB/MiniCPM-o/HEAD/assets/minicpmo5dot5/simplex_table_2.png",
+    "file": "images/gallery/gallery2-3b9c6df58592-eb6771fe.webp"
+  },
+  "OpenBMB/MiniCPM-o|gallery3": {
+    "src": "https://raw.githubusercontent.com/OpenBMB/MiniCPM-o/HEAD/assets/minicpmo5dot5/simplex_table_3.png",
+    "file": "images/gallery/gallery3-3b9c6df58592-516d4d7a.webp"
   }
 }

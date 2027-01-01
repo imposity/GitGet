@@ -17,6 +17,19 @@
       "yushui2022/Moltskin-Browser",
       "NousResearch/hermes-agent",
       "togg53192-cmd/jailbreaks"
+    ],
+    "2027-01-01": [
+      "0x0funky/agent-sprite-forge",
+      "mattpocock/skills",
+      "KeygraphHQ/shannon",
+      "opendatalab/MinerU",
+      "soxoj/maigret",
+      "firecrawl/firecrawl",
+      "shinyobjectz/raea",
+      "hatchet-dev/hatchet",
+      "bytedance/deer-flow",
+      "physicsdolphin/nv-uefi-unlocker",
+      "OpenBMB/MiniCPM-o"
     ]
   },
   "stars": {
@@ -64,6 +77,48 @@
       "unslothai/unsloth": 86105,
       "Wan-Video/Wan2.2": 21701,
       "sickn33/agentic-awesome-skills": 56087
+    },
+    "2027-01-01": {
+      "0x0funky/agent-sprite-forge": 16214,
+      "mattpocock/skills": 363870,
+      "KeygraphHQ/shannon": 56118,
+      "opendatalab/MinerU": 90783,
+      "soxoj/maigret": 43148,
+      "firecrawl/firecrawl": 227614,
+      "shinyobjectz/raea": 9886,
+      "hatchet-dev/hatchet": 8851,
+      "bytedance/deer-flow": 88429,
+      "physicsdolphin/nv-uefi-unlocker": 8132,
+      "OpenBMB/MiniCPM-o": 28144,
+      "Thysrael/Horizon": 25058,
+      "kalil0321/reverse-api-engineer": 17584,
+      "Panniantong/Agent-Reach": 131879,
+      "BitterSecurity/Decepticon": 33384,
+      "nextlevelbuilder/ui-ux-pro-max-skill": 177522,
+      "anhao/ai-pose-gallery-zh": 13815,
+      "sergebulaev/linkedin-skills": 9832,
+      "Gamer92000/echo-dot-assist": 4856,
+      "google/or-tools": 17062,
+      "ccch1mneyyy/dsh-Go": 87779,
+      "Leonxlnx/cinetic": 17066,
+      "jesdga95/basalt": 11496,
+      "langbot-app/LangBot": 28340,
+      "google-gemini/demolab": 12326,
+      "BaaRai/ARTEX": 61207,
+      "stablyai/orca": 228739,
+      "openai/plugins": 13773,
+      "artemnovitckii/claude-animation-skills": 4830,
+      "google-gemini/gemini-skills": 8912,
+      "VoltAgent/awesome-design-md": 150024,
+      "mksglu/context-mode": 45484,
+      "cursor/plugins": 34064,
+      "wondelai/skills": 4993,
+      "MengTo/Skills": 14878,
+      "thesysdev/openui": 29252,
+      "shanraisshan/claude-code-best-practice": 77427,
+      "unslothai/unsloth": 86302,
+      "Wan-Video/Wan2.2": 21842,
+      "sickn33/agentic-awesome-skills": 56196
     }
   }
 }
