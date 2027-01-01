@@ -8,7 +8,7 @@ class GithubOAuthConfig {
 
   static const String clientId = String.fromEnvironment(
     'GITHUB_CLIENT_ID',
-    defaultValue: '',
+    defaultValue: 'Ov23liAKbx7l6ydFb9nm',
   );
 
   /// `public_repo` allows starring / unstarring public repositories;

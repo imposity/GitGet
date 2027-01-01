@@ -554,27 +554,48 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Widget _githubAvatar(XColors xc, GithubUser? user) {
     final url = user?.avatarUrl;
-    if (url != null && url.isNotEmpty) {
-      return ClipOval(
-        child: Image.network(
-          url,
-          width: 36,
-          height: 36,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _githubAvatarFallback(xc),
+    final fallback = _githubAvatarFallback(xc, user);
+    if (url == null || url.isEmpty) return fallback;
+    // avatars.githubusercontent.com can be slow or blocked; keep the letter
+    // fallback visible underneath until the image actually has a frame.
+    return ClipOval(
+      child: SizedBox(
+        width: 36,
+        height: 36,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            fallback,
+            Image.network(
+              url,
+              fit: BoxFit.cover,
+              frameBuilder: (_, child, frame, __) =>
+                  frame == null ? const SizedBox.shrink() : child,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            ),
+          ],
         ),
-      );
-    }
-    return _githubAvatarFallback(xc);
+      ),
+    );
   }
 
-  Widget _githubAvatarFallback(XColors xc) {
+  Widget _githubAvatarFallback(XColors xc, GithubUser? user) {
+    final login = user?.login ?? '';
     return Container(
       width: 36,
       height: 36,
       decoration: BoxDecoration(color: xc.fill, shape: BoxShape.circle),
       alignment: Alignment.center,
-      child: Icon(Icons.code_rounded, size: 18, color: xc.textSecondary),
+      child: login.isNotEmpty
+          ? Text(
+              login[0].toUpperCase(),
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: xc.textSecondary,
+              ),
+            )
+          : Icon(Icons.code_rounded, size: 18, color: xc.textSecondary),
     );
   }
 
