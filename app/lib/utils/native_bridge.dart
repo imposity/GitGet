@@ -67,4 +67,46 @@ class NativeBridge {
       return false;
     }
   }
+
+  /// Stores a secret encrypted with a key held in the platform keystore.
+  static Future<bool> saveSecret(String key, String value) async {
+    if (!isSupported) return false;
+    try {
+      final ok = await _channel.invokeMethod<bool>(
+        'saveSecret',
+        {'key': key, 'value': value},
+      );
+      return ok ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  /// Reads a secret stored by [saveSecret]; null when missing or unreadable.
+  static Future<String?> readSecret(String key) async {
+    if (!isSupported) return null;
+    try {
+      return await _channel.invokeMethod<String>('readSecret', {'key': key});
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  static Future<bool> deleteSecret(String key) async {
+    if (!isSupported) return false;
+    try {
+      final ok = await _channel.invokeMethod<bool>('deleteSecret', {
+        'key': key,
+      });
+      return ok ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
 }

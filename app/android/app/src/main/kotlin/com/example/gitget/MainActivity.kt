@@ -10,12 +10,20 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.FileOutputStream
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 /**
  * Hosts the `gitget/native` method channel so the Flutter app can save/share
@@ -26,6 +34,9 @@ class MainActivity : FlutterActivity() {
         private const val CHANNEL = "gitget/native"
         private const val REQ_NOTIFICATION = 1001
         private const val REQ_WRITE_STORAGE = 1002
+        private const val SECRET_PREFS = "gitget_secrets"
+        private const val KEY_ALIAS = "gitget_secret_key"
+        private const val GCM_IV_LENGTH = 12
     }
 
     private var pendingReminderResult: MethodChannel.Result? = null
@@ -72,9 +83,106 @@ class MainActivity : FlutterActivity() {
                         handleSetDailyReminder(enabled, hour, minute, result)
                     }
 
+                    "saveSecret" -> {
+                        val key = call.argument<String>("key")
+                        val value = call.argument<String>("value")
+                        if (key == null || value == null) {
+                            result.error("INVALID_ARGS", "Missing key or value", null)
+                        } else {
+                            result.success(saveSecret(key, value))
+                        }
+                    }
+
+                    "readSecret" -> {
+                        val key = call.argument<String>("key")
+                        if (key == null) {
+                            result.error("INVALID_ARGS", "Missing key", null)
+                        } else {
+                            result.success(readSecret(key))
+                        }
+                    }
+
+                    "deleteSecret" -> {
+                        val key = call.argument<String>("key")
+                        if (key == null) {
+                            result.error("INVALID_ARGS", "Missing key", null)
+                        } else {
+                            result.success(deleteSecret(key))
+                        }
+                    }
+
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun secretPrefs() = getSharedPreferences(SECRET_PREFS, Context.MODE_PRIVATE)
+
+    private fun getOrCreateSecretKey(): SecretKey {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        val generator =
+            KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+    /** Encrypts [value] with an AES-GCM key held in the Android Keystore. */
+    private fun saveSecret(key: String, value: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false
+        return try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
+            val iv = cipher.iv
+            val cipherText = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+            val combined = iv + cipherText
+            secretPrefs()
+                .edit()
+                .putString(key, Base64.encodeToString(combined, Base64.NO_WRAP))
+                .apply()
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** Decrypts a value stored by [saveSecret], or null when absent/invalid. */
+    private fun readSecret(key: String): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return null
+        return try {
+            val stored = secretPrefs().getString(key, null) ?: return null
+            val combined = Base64.decode(stored, Base64.NO_WRAP)
+            if (combined.size <= GCM_IV_LENGTH) return null
+            val iv = combined.copyOfRange(0, GCM_IV_LENGTH)
+            val cipherText = combined.copyOfRange(GCM_IV_LENGTH, combined.size)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(
+                Cipher.DECRYPT_MODE,
+                getOrCreateSecretKey(),
+                GCMParameterSpec(128, iv)
+            )
+            String(cipher.doFinal(cipherText), Charsets.UTF_8)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun deleteSecret(key: String): Boolean {
+        return try {
+            secretPrefs().edit().remove(key).apply()
+            true
+        } catch (e: Exception) {
+            false
+        }
     }
 
     private fun sanitizeFileName(name: String): String {

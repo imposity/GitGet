@@ -2,11 +2,13 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../services/github_service.dart';
 import '../services/repo_service.dart';
 import '../services/settings_service.dart';
 import '../services/translation_service.dart';
 import '../theme/x_theme.dart';
 import '../utils/native_bridge.dart';
+import '../widgets/github_connect_sheet.dart';
 import '../widgets/glass_widgets.dart';
 import '../widgets/interest_sheet.dart';
 import '../widgets/large_title_bar.dart';
@@ -15,12 +17,14 @@ class ProfilePage extends StatefulWidget {
   final SettingsService settingsService;
   final TranslationService translationService;
   final RepoService repoService;
+  final GithubService githubService;
 
   const ProfilePage({
     super.key,
     required this.settingsService,
     required this.translationService,
     required this.repoService,
+    required this.githubService,
   });
 
   @override
@@ -77,6 +81,42 @@ class _ProfilePageState extends State<ProfilePage> {
     } else {
       _snack('当前平台暂不支持本地通知');
     }
+  }
+
+  Future<void> _connectGithub() async {
+    final user = await GithubConnectSheet.show(
+      context,
+      widget.githubService,
+    );
+    if (!mounted || user == null) return;
+    _snack(
+      user.login.isEmpty ? '已连接 GitHub' : '已连接 GitHub @${user.login}',
+    );
+  }
+
+  Future<void> _disconnectGithub() async {
+    final confirmed = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (dialogContext) => CupertinoAlertDialog(
+        title: const Text('断开 GitHub 连接'),
+        content: const Text('断开后将不再同步收藏到 GitHub Star，本地收藏会保留。'),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('断开'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await widget.githubService.signOut();
+    if (!mounted) return;
+    _snack('已断开 GitHub 连接');
   }
 
   Future<void> _showHiddenManager() async {
@@ -250,7 +290,11 @@ class _ProfilePageState extends State<ProfilePage> {
     final settings = widget.settingsService;
 
     return AnimatedBuilder(
-      animation: Listenable.merge([settings, widget.translationService]),
+      animation: Listenable.merge([
+        settings,
+        widget.translationService,
+        widget.githubService,
+      ]),
       builder: (context, _) {
         return CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -260,6 +304,9 @@ class _ProfilePageState extends State<ProfilePage> {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 128),
               sliver: SliverList.list(
                 children: [
+                  _sectionLabel(xc, 'GitHub 账号'),
+                  _buildGithubCard(xc),
+                  const SizedBox(height: 18),
                   _sectionLabel(xc, '兴趣偏好'),
                   SurfaceCard(
                     padding: EdgeInsets.zero,
@@ -491,6 +538,165 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  String _githubStatus(GithubService gh) {
+    if (gh.authExpired) return '登录已失效，请重新连接';
+    if (gh.isSyncing) {
+      return gh.pendingCount > 0 ? '正在同步 ${gh.pendingCount} 个 Star…' : '正在同步…';
+    }
+    if (gh.pendingCount > 0) {
+      return gh.lastError == null
+          ? '${gh.pendingCount} 个 Star 待同步'
+          : '${gh.pendingCount} 个 Star 待同步 · ${gh.lastError}';
+    }
+    if (gh.lastError != null) return gh.lastError!;
+    return '已连接 · 收藏自动同步为 Star';
+  }
+
+  Widget _githubAvatar(XColors xc, GithubUser? user) {
+    final url = user?.avatarUrl;
+    if (url != null && url.isNotEmpty) {
+      return ClipOval(
+        child: Image.network(
+          url,
+          width: 36,
+          height: 36,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _githubAvatarFallback(xc),
+        ),
+      );
+    }
+    return _githubAvatarFallback(xc);
+  }
+
+  Widget _githubAvatarFallback(XColors xc) {
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(color: xc.fill, shape: BoxShape.circle),
+      alignment: Alignment.center,
+      child: Icon(Icons.code_rounded, size: 18, color: xc.textSecondary),
+    );
+  }
+
+  Widget _buildGithubCard(XColors xc) {
+    final gh = widget.githubService;
+    final connected = gh.isConnected;
+    final user = gh.user;
+    if (!connected && !(gh.authExpired && user != null)) {
+      return SurfaceCard(
+        padding: EdgeInsets.zero,
+        child: _row(
+          xc,
+          icon: Icons.link_rounded,
+          title: '连接 GitHub',
+          subtitle: '收藏项目自动 Star 到 GitHub 账号',
+          trailing: Icon(
+            Icons.chevron_right_rounded,
+            color: xc.textTertiary,
+          ),
+          onTap: _connectGithub,
+        ),
+      );
+    }
+    final status = _githubStatus(gh);
+    final statusColor = gh.authExpired
+        ? xc.orange
+        : (gh.lastError != null && gh.pendingCount == 0
+            ? xc.orange
+            : xc.textSecondary);
+    return SurfaceCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Row(
+              children: [
+                _githubAvatar(xc, user),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        user != null && user.login.isNotEmpty
+                            ? '@${user.login}'
+                            : 'GitHub 账号',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: xc.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        status,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: statusColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (gh.isSyncing) ...[
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 1.6,
+                      color: xc.textSecondary,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (connected) ...[
+            Divider(
+              height: 0.5,
+              thickness: 0.5,
+              indent: 46,
+              color: xc.separator,
+            ),
+            _switchRow(
+              xc,
+              icon: Icons.sync_rounded,
+              title: '自动同步 Star',
+              subtitle: '收藏或取消收藏时同步到 GitHub 账号',
+              value: gh.autoSync,
+              onChanged: (v) => gh.setAutoSync(v),
+            ),
+            Divider(
+              height: 0.5,
+              thickness: 0.5,
+              indent: 46,
+              color: xc.separator,
+            ),
+          ],
+          _row(
+            xc,
+            icon: connected ? Icons.link_off_rounded : Icons.refresh_rounded,
+            title: connected ? '断开连接' : '重新连接',
+            titleColor: connected ? xc.red : null,
+            trailing: connected
+                ? null
+                : Icon(
+                    Icons.chevron_right_rounded,
+                    color: xc.textTertiary,
+                  ),
+            onTap: connected ? _disconnectGithub : _connectGithub,
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _sectionLabel(XColors xc, String text) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
@@ -512,6 +718,7 @@ class _ProfilePageState extends State<ProfilePage> {
     String? subtitle,
     Widget? trailing,
     VoidCallback? onTap,
+    Color? titleColor,
   }) {
     final content = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
@@ -525,7 +732,10 @@ class _ProfilePageState extends State<ProfilePage> {
               children: [
                 Text(
                   title,
-                  style: TextStyle(fontSize: 15, color: xc.textPrimary),
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: titleColor ?? xc.textPrimary,
+                  ),
                 ),
                 if (subtitle != null) ...[
                   const SizedBox(height: 2),

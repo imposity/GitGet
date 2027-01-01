@@ -10,6 +10,10 @@ class BookmarkService extends ChangeNotifier {
   final Map<String, RepoItem> _bookmarks = {};
   bool _loaded = false;
 
+  /// Called after a bookmark toggle with the new state, used to mirror the
+  /// change to the user's GitHub stars when connected.
+  void Function(RepoItem item, bool bookmarked)? onBookmarkChanged;
+
   List<RepoItem> get items => _bookmarks.values.toList();
   bool get isLoaded => _loaded;
 
@@ -44,6 +48,7 @@ class BookmarkService extends ChangeNotifier {
     }
     await _persist();
     notifyListeners();
+    onBookmarkChanged?.call(item, nowBookmarked);
     return nowBookmarked;
   }
 

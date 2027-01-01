@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -6,6 +8,7 @@ import 'pages/discover_page.dart';
 import 'pages/profile_page.dart';
 import 'pages/ranking_page.dart';
 import 'services/bookmark_service.dart';
+import 'services/github_service.dart';
 import 'services/repo_service.dart';
 import 'services/settings_service.dart';
 import 'services/translation_service.dart';
@@ -30,6 +33,8 @@ class _GitGetAppState extends State<GitGetApp> {
   final BookmarkService _bookmarkService = BookmarkService();
   final TranslationService _translationService = TranslationService();
   final SettingsService _settingsService = SettingsService();
+  final GithubService _githubService = GithubService();
+  AppLifecycleListener? _lifecycleListener;
   int _currentIndex = 0;
   bool _onboardingShown = false;
   bool _discoverSearching = false;
@@ -43,6 +48,19 @@ class _GitGetAppState extends State<GitGetApp> {
     _bookmarkService.init();
     _translationService.init();
     _settingsService.init();
+    _githubService.init();
+    _bookmarkService.onBookmarkChanged = (item, bookmarked) {
+      unawaited(_githubService.syncBookmark(item.fullName, bookmarked));
+    };
+    _lifecycleListener = AppLifecycleListener(
+      onResume: () => unawaited(_githubService.syncPendingNow()),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycleListener?.dispose();
+    super.dispose();
   }
 
   void _scheduleOnboardingIfNeeded(BuildContext context) {
@@ -105,6 +123,7 @@ class _GitGetAppState extends State<GitGetApp> {
                     settingsService: _settingsService,
                     translationService: _translationService,
                     repoService: _repoService,
+                    githubService: _githubService,
                   ),
                 ];
 
