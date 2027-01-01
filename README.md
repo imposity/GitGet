@@ -13,7 +13,7 @@
 
 整个项目由三部分组成：
 
-- **Flutter App**（`app/`）：发现流、趋势榜、GitHub 全站搜索、项目详情、收藏、个性化「我的」设置，Apple HIG 风格界面，支持跟随系统 / 手动深浅色，Android 端内置原生能力（保存 / 分享海报、每日提醒通知）。
+- **Flutter App**（`app/`）：发现流、趋势榜、Star 总榜、GitHub 全站搜索、项目详情、收藏、GitHub 登录与 Star 同步、个性化「我的」设置，Apple HIG 风格界面，支持跟随系统 / 手动深浅色，Android 端内置原生能力（保存 / 分享海报、每日提醒通知）。
 - **数据流水线**（`scraper/` + `.github/workflows/`）：GitHub Actions 每天北京时间 09:00 运行 Python 脚本，抓取数据、预翻译简介与 README、计算连续上榜与 7 日增长、压缩图片并自动提交回仓库。
 - **静态数据仓库**（`data/`）：`daily.json` / `weekly.json` / `monthly.json`、`history.json`、翻译与图片缓存，以及 `data/images/**` 下的 WebP 图床。
 
@@ -21,14 +21,16 @@
 
 | 功能 | 说明 |
 | --- | --- |
-| 🍜 **发现流** | 小红书式卡片信息流，支持 为你推荐 / AI / Frontend / Mobile / Backend / Tools / Game 分类；下拉刷新换一批，上滑自动加载更多；骨架屏占位、长按可「不感兴趣」 |
+| 🍜 **发现流** | 小红书式卡片信息流，支持 为你推荐 / AI / MCP / Skill / Frontend / Mobile / Backend / Tools / Game 分类；下拉刷新换一批，上滑自动加载更多；骨架屏占位、长按可「不感兴趣」 |
 | 📈 **趋势榜** | 今日 / 本周 / 本月分段控件切换，inset grouped 榜单展示排名、Star 增长、语言、简介与缩略图 |
+| 🏆 **Star 总榜** | 独立「排行」页签，按 GitHub Star 数从高到低展示前 100 个项目，支持下拉刷新与离线缓存 |
+| 🔗 **GitHub 同步** | Device Flow 扫码式登录 GitHub，收藏 / 取消收藏自动同步为 GitHub Star，断网时进入队列自动重试 |
 | 🔍 **GitHub 全站搜索** | 输入关键词搜索整个 GitHub（按 Star 降序，每页 20 条，可继续加载更多），支持 `language:dart`、`stars:>10000`、`topic:ai`、`user:xxx` 等原生语法；内置搜索历史、热门搜索词与语言 / Star / 更新时间可视化筛选条；接口限流或断网时自动回退到本地榜单匹配 |
 | 📖 **详情页** | 头像、简介（自动翻译）、标签、紧凑统计（Stars / Forks / 今日新增 / 连续上榜 / 7 日增长）、仓库元信息（License、最近更新、Issues、Topics、Homepage、归档状态）、画廊轮播与点击放大、README 渲染与全文加载；支持复制 `git clone` 命令、右上角跳转 GitHub、收藏 |
 | 🖼️ **一键分享海报** | 详情页右上角生成小红书风格卡片图（封面、头像、中文简介、标签、数据与 GitGet 标识），可保存到相册或调用系统分享；原生不可用时自动降级为复制项目信息 |
 | 🌏 **README 自动翻译** | 简介与 README 优先使用 Actions 预翻译结果（0 等待），未命中时端上兜底翻译；字体与原文完全一致，代码块、命令、链接、HTML 标签、URL 等特殊内容原样保留，可一键切换原文 / 译文 |
 | 📊 **榜单历史与成长** | 每日记录上榜项目与 Star 快照（`history.json`），自动计算「连续上榜 N 天」与「7 日 Star 增长」 |
-| 🎯 **个性化** | 首次进入引导选择感兴趣方向（AI / Frontend / Mobile / Backend / Tools / Game），之后优先展示对应分类；长按卡片可隐藏不感兴趣的项目；记录已读；可在「我的」中随时修改兴趣与管理已隐藏项目 |
+| 🎯 **个性化** | 首次进入引导选择感兴趣方向（AI / MCP / Skill / Frontend / Mobile / Backend / Tools / Game），之后优先展示对应分类；长按卡片可隐藏不感兴趣的项目；记录已读；可在「我的」中随时修改兴趣与管理已隐藏项目 |
 | 🔖 **收藏增强** | 本地持久化收藏夹，支持关键词搜索、按语言筛选、一键导出 Markdown 到剪贴板 |
 | ⚙️ **「我的」与设置** | 深浅色（跟随系统 / 浅色 / 深色）、默认显示原文、每日 09:00 热榜提醒（Android 本地通知）、清除翻译缓存 / 搜索历史 / 本地榜单缓存、查看数据更新时间与项目主页 |
 | ⚡ **极致加载性能** | 翻译与图片压缩全部前置到 GitHub Actions，App 端直接读取 `description_zh` / `readme_zh` 与 WebP 静态图，经 jsDelivr CDN 分发，候选地址自动降级；榜单带磁盘缓存，断网也能浏览上次数据 |
@@ -225,6 +227,7 @@ GitGet/
         ├── pages/
         │   ├── discover_page.dart   # 发现流 + 搜索（历史、热词、筛选、分页）
         │   ├── ranking_page.dart    # 趋势榜
+        │   ├── top_stars_page.dart  # Star 总榜 Top 100
         │   ├── bookmarks_page.dart  # 收藏（搜索 / 语言筛选 / 导出 Markdown）
         │   ├── profile_page.dart    # 我的（外观、提醒、缓存、关于）
         │   └── detail_page.dart     # 详情页 + README 翻译 + 元信息 + 分享入口

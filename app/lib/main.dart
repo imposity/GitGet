@@ -7,6 +7,7 @@ import 'pages/bookmarks_page.dart';
 import 'pages/discover_page.dart';
 import 'pages/profile_page.dart';
 import 'pages/ranking_page.dart';
+import 'pages/top_stars_page.dart';
 import 'services/bookmark_service.dart';
 import 'services/github_service.dart';
 import 'services/repo_service.dart';
@@ -109,6 +110,12 @@ class _GitGetAppState extends State<GitGetApp> {
                     translationService: _translationService,
                     settingsService: _settingsService,
                   ),
+                  TopStarsPage(
+                    repoService: _repoService,
+                    bookmarkService: _bookmarkService,
+                    translationService: _translationService,
+                    settingsService: _settingsService,
+                  ),
                   BookmarksPage(
                     bookmarkService: _bookmarkService,
                     translationService: _translationService,
@@ -194,6 +201,16 @@ class _GitGetAppState extends State<GitGetApp> {
                                           child: _tabItem(
                                             xc: xc,
                                             index: 2,
+                                            icon: Icons.emoji_events_outlined,
+                                            activeIcon:
+                                                Icons.emoji_events_rounded,
+                                            label: '排行',
+                                          ),
+                                        ),
+                                        Expanded(
+                                          child: _tabItem(
+                                            xc: xc,
+                                            index: 3,
                                             icon: Icons.bookmark_border_rounded,
                                             activeIcon: Icons.bookmark_rounded,
                                             label: '收藏',
@@ -202,7 +219,7 @@ class _GitGetAppState extends State<GitGetApp> {
                                         Expanded(
                                           child: _tabItem(
                                             xc: xc,
-                                            index: 3,
+                                            index: 4,
                                             icon: Icons.person_outline_rounded,
                                             activeIcon: Icons.person_rounded,
                                             label: '我的',

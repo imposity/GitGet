@@ -108,11 +108,25 @@ BADGE_DOMAINS_OR_KEYWORDS = (
 
 CATEGORY_RULES: list[tuple[str, tuple[str, ...]]] = [
     (
+        "MCP",
+        (
+            "mcp", "model context protocol", "model-context-protocol",
+            "mcp server", "mcp-server",
+        ),
+    ),
+    (
+        "Skill",
+        (
+            "claude skill", "agent skill", "claude-skill", "agent-skill",
+            "anthropics/skills", "skills", "skill",
+        ),
+    ),
+    (
         "AI",
         (
             "ai", "llm", "gpt", "agent", "rag", "diffusion", "transformer",
             "model", "machine learning", "deep learning", "neural", "openai",
-            "claude", "gemini", "ollama", "langchain", "mcp", "vision", "whisper",
+            "claude", "gemini", "ollama", "langchain", "vision", "whisper",
         ),
     ),
     (

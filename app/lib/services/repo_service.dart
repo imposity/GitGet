@@ -30,6 +30,11 @@ class RepoService {
   DateTime? _hotKeywordsAt;
   Map<String, dynamic>? _meta;
   DateTime? _metaAt;
+  static const String _topStarsCacheKey = 'gitget_top_stars_cache_v1';
+  static const Duration _topStarsTtl = Duration(minutes: 30);
+  List<RepoItem>? _topStars;
+  DateTime? _topStarsAt;
+  Future<List<RepoItem>>? _topStarsInFlight;
 
   static const List<String> defaultHotKeywords = [
     'flutter',
@@ -58,7 +63,19 @@ class RepoService {
       'topic:llm stars:>300',
       'topic:ai-agent stars:>100',
       'topic:rag stars:>150',
-      'topic:mcp stars:>80',
+    ],
+    'MCP': [
+      'topic:mcp stars:>100',
+      'topic:mcp-server stars:>50',
+      'topic:model-context-protocol stars:>30',
+      'mcp in:name,description stars:>300',
+    ],
+    'Skill': [
+      'topic:claude-skills stars:>30',
+      'topic:agent-skills stars:>30',
+      'topic:claude-skill stars:>30',
+      'claude skill in:name,description stars:>100',
+      'skill in:name stars:>100',
     ],
     'Frontend': [
       'topic:react stars:>1000',
@@ -258,6 +275,14 @@ class RepoService {
     _hotKeywords = null;
     _hotKeywordsAt = null;
     _meta = null;
+    _topStars = null;
+    _topStarsAt = null;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_topStarsCacheKey);
+    } catch (_) {
+      // Ignore cache cleanup failures
+    }
     _metaAt = null;
     _poolLoaded = false;
     _trendingPool.clear();
@@ -463,8 +488,11 @@ class RepoService {
     final queries = _categoryQueries[category] ?? _categoryQueries['为你推荐']!;
     final query = queries[_topicCursor % queries.length];
     _topicCursor++;
+    // Skill / MCP are niche topics: surface the most-starred repos from the
+    // first pages instead of a random deep page full of tiny projects.
+    final curated = category == 'Skill' || category == 'MCP';
     // Pick a varied page (1..10) so repeated refreshes & scrolls surface new repos.
-    final page = 1 + _random.nextInt(10);
+    final page = curated ? 1 + _random.nextInt(2) : 1 + _random.nextInt(10);
 
     try {
       final uri = Uri.https(
@@ -472,7 +500,8 @@ class RepoService {
         '/search/repositories',
         {
           'q': query,
-          'sort': _random.nextBool() ? 'stars' : 'updated',
+          'sort':
+              curated ? 'stars' : (_random.nextBool() ? 'stars' : 'updated'),
           'order': 'desc',
           'per_page': perPage.clamp(5, 30).toString(),
           'page': page.toString(),
@@ -487,11 +516,43 @@ class RepoService {
       final decoded =
           json.decode(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;
       final rawItems = decoded['items'] as List<dynamic>? ?? const [];
-      return _parseSearchItems(
+      final parsed = _parseSearchItems(
         rawItems,
         category: category,
         excludeIds: excludeIds,
       );
+      if (parsed.isEmpty && page > 1) {
+        // Narrow topics (e.g. Skill / MCP) may not have 10 pages of results;
+        // fall back to the first page before giving up.
+        final firstUri = Uri.https(
+          'api.github.com',
+          '/search/repositories',
+          {
+            'q': query,
+            'sort': 'stars',
+            'order': 'desc',
+            'per_page': perPage.clamp(5, 30).toString(),
+            'page': '1',
+          },
+        );
+        final firstResp = await http.get(
+          firstUri,
+          headers: const {'Accept': 'application/vnd.github+json'},
+        ).timeout(const Duration(seconds: 8));
+        if (firstResp.statusCode == 200) {
+          final firstDecoded = json.decode(
+            utf8.decode(firstResp.bodyBytes),
+          ) as Map<String, dynamic>;
+          final firstItems =
+              firstDecoded['items'] as List<dynamic>? ?? const [];
+          return _parseSearchItems(
+            firstItems,
+            category: category,
+            excludeIds: excludeIds,
+          );
+        }
+      }
+      return parsed;
     } catch (_) {
       return const [];
     }
@@ -503,6 +564,7 @@ class RepoService {
     List<dynamic> rawItems, {
     required String category,
     Set<String> excludeIds = const {},
+    int startRank = 0,
   }) {
     final results = <RepoItem>[];
     for (final raw in rawItems) {
@@ -523,7 +585,7 @@ class RepoService {
 
       results.add(
         RepoItem(
-          rank: 0,
+          rank: startRank > 0 ? startRank + results.length : 0,
           id: fullName,
           fullName: fullName,
           owner: owner,
@@ -735,6 +797,14 @@ class RepoService {
 
   String _inferCategory(String language, String description, String fullName) {
     final text = '$language $description $fullName'.toLowerCase();
+    if (RegExp(r'\bmcp\b').hasMatch(text) ||
+        text.contains('model context protocol') ||
+        text.contains('model-context-protocol')) {
+      return 'MCP';
+    }
+    if (RegExp(r'\bskills?\b').hasMatch(text)) {
+      return 'Skill';
+    }
     if (text.contains('ai') ||
         text.contains('llm') ||
         text.contains('gpt') ||
@@ -769,6 +839,104 @@ class RepoService {
       return 'Game';
     }
     return 'Tools';
+  }
+
+  /// Top 100 GitHub repositories ordered by total stars (descending).
+  ///
+  /// Uses the GitHub Search API (`stars:>10000`, sort=stars) with a 30 minute
+  /// memory cache and an on-disk copy so the ranking still opens offline.
+  Future<List<RepoItem>> fetchTopStarred({bool forceRefresh = false}) async {
+    final cached = _topStars;
+    final cachedAt = _topStarsAt;
+    if (!forceRefresh &&
+        cached != null &&
+        cachedAt != null &&
+        DateTime.now().difference(cachedAt) < _topStarsTtl) {
+      return cached;
+    }
+    final inFlight = _topStarsInFlight;
+    if (inFlight != null && !forceRefresh) return inFlight;
+
+    final future = _fetchTopStarredRemote();
+    _topStarsInFlight = future;
+    try {
+      final items = await future;
+      if (items.isNotEmpty) {
+        _topStars = items;
+        _topStarsAt = DateTime.now();
+        await _saveTopStarsToDisk(items);
+        return items;
+      }
+      final disk = await _loadTopStarsFromDisk();
+      if (disk.isNotEmpty) {
+        _topStars = disk;
+        _topStarsAt = DateTime.now();
+        return disk;
+      }
+      return _topStars ?? const [];
+    } finally {
+      _topStarsInFlight = null;
+    }
+  }
+
+  Future<List<RepoItem>> _fetchTopStarredRemote() async {
+    try {
+      final uri = Uri.https('api.github.com', '/search/repositories', {
+        'q': 'stars:>10000',
+        'sort': 'stars',
+        'order': 'desc',
+        'per_page': '100',
+        'page': '1',
+      });
+      final resp = await http.get(
+        uri,
+        headers: const {
+          'Accept': 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+        },
+      ).timeout(const Duration(seconds: 12));
+      if (resp.statusCode != 200) return const [];
+      final decoded =
+          json.decode(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;
+      final rawItems = decoded['items'] as List<dynamic>? ?? const [];
+      final items = _parseSearchItems(
+        rawItems,
+        category: '为你推荐',
+        startRank: 1,
+      );
+      items.sort((a, b) => b.stars.compareTo(a.stars));
+      return items.take(100).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> _saveTopStarsToDisk(List<RepoItem> items) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final payload = json.encode({
+        'updated_at': DateTime.now().toIso8601String(),
+        'items': items.map((e) => e.toJson()).toList(),
+      });
+      await prefs.setString(_topStarsCacheKey, payload);
+    } catch (_) {
+      // Ignore cache write failures
+    }
+  }
+
+  Future<List<RepoItem>> _loadTopStarsFromDisk() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_topStarsCacheKey);
+      if (raw == null || raw.isEmpty) return const [];
+      final map = json.decode(raw) as Map<String, dynamic>;
+      final list = map['items'] as List<dynamic>? ?? const [];
+      return list
+          .map((e) => RepoItem.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
   }
 
   TrendingFeed _parseFeed(

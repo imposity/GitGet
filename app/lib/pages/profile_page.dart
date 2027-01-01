@@ -549,19 +549,19 @@ class _ProfilePageState extends State<ProfilePage> {
           : '${gh.pendingCount} 个 Star 待同步 · ${gh.lastError}';
     }
     if (gh.lastError != null) return gh.lastError!;
-    return '已连接 · 收藏自动同步为 Star';
+    return gh.autoSync ? '已连接 · 自动同步已开启' : '已连接 · 自动同步已关闭';
   }
 
-  Widget _githubAvatar(XColors xc, GithubUser? user) {
+  Widget _githubAvatar(XColors xc, GithubUser? user, {double size = 42}) {
     final url = user?.avatarUrl;
-    final fallback = _githubAvatarFallback(xc, user);
+    final fallback = _githubAvatarFallback(xc, user, size: size);
     if (url == null || url.isEmpty) return fallback;
     // avatars.githubusercontent.com can be slow or blocked; keep the letter
     // fallback visible underneath until the image actually has a frame.
     return ClipOval(
       child: SizedBox(
-        width: 36,
-        height: 36,
+        width: size,
+        height: size,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -579,23 +579,59 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Widget _githubAvatarFallback(XColors xc, GithubUser? user) {
+  Widget _githubAvatarFallback(
+    XColors xc,
+    GithubUser? user, {
+    double size = 42,
+  }) {
     final login = user?.login ?? '';
     return Container(
-      width: 36,
-      height: 36,
+      width: size,
+      height: size,
       decoration: BoxDecoration(color: xc.fill, shape: BoxShape.circle),
       alignment: Alignment.center,
       child: login.isNotEmpty
           ? Text(
               login[0].toUpperCase(),
               style: TextStyle(
-                fontSize: 15,
+                fontSize: size * 0.42,
                 fontWeight: FontWeight.w600,
                 color: xc.textSecondary,
               ),
             )
-          : Icon(Icons.code_rounded, size: 18, color: xc.textSecondary),
+          : Icon(
+              Icons.code_rounded,
+              size: size * 0.5,
+              color: xc.textSecondary,
+            ),
+    );
+  }
+
+  Widget _actionCard(
+    XColors xc, {
+    required String label,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return SurfaceCard(
+      padding: EdgeInsets.zero,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(22),
+        child: SizedBox(
+          height: 50,
+          child: Center(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -620,21 +656,21 @@ class _ProfilePageState extends State<ProfilePage> {
       );
     }
     final status = _githubStatus(gh);
-    final statusColor = gh.authExpired
-        ? xc.orange
-        : (gh.lastError != null && gh.pendingCount == 0
+    final statusColor =
+        gh.authExpired || (gh.lastError != null && gh.pendingCount == 0)
             ? xc.orange
-            : xc.textSecondary);
-    return SurfaceCard(
-      padding: EdgeInsets.zero,
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            : xc.textSecondary;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SurfaceCard(
+          padding: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
             child: Row(
               children: [
                 _githubAvatar(xc, user),
-                const SizedBox(width: 11),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -646,12 +682,12 @@ class _ProfilePageState extends State<ProfilePage> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 15,
+                          fontSize: 16,
                           fontWeight: FontWeight.w600,
                           color: xc.textPrimary,
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 3),
                       Text(
                         status,
                         maxLines: 1,
@@ -678,43 +714,32 @@ class _ProfilePageState extends State<ProfilePage> {
               ],
             ),
           ),
-          if (connected) ...[
-            Divider(
-              height: 0.5,
-              thickness: 0.5,
-              indent: 46,
-              color: xc.separator,
+        ),
+        if (connected) ...[
+          const SizedBox(height: 10),
+          SurfaceCard(
+            padding: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: _switchRow(
+                xc,
+                icon: Icons.sync_rounded,
+                title: '自动同步 Star',
+                subtitle: '收藏时自动 Star 到 GitHub 账号',
+                value: gh.autoSync,
+                onChanged: (v) => gh.setAutoSync(v),
+              ),
             ),
-            _switchRow(
-              xc,
-              icon: Icons.sync_rounded,
-              title: '自动同步 Star',
-              subtitle: '收藏或取消收藏时同步到 GitHub 账号',
-              value: gh.autoSync,
-              onChanged: (v) => gh.setAutoSync(v),
-            ),
-            Divider(
-              height: 0.5,
-              thickness: 0.5,
-              indent: 46,
-              color: xc.separator,
-            ),
-          ],
-          _row(
-            xc,
-            icon: connected ? Icons.link_off_rounded : Icons.refresh_rounded,
-            title: connected ? '断开连接' : '重新连接',
-            titleColor: connected ? xc.red : null,
-            trailing: connected
-                ? null
-                : Icon(
-                    Icons.chevron_right_rounded,
-                    color: xc.textTertiary,
-                  ),
-            onTap: connected ? _disconnectGithub : _connectGithub,
           ),
         ],
-      ),
+        const SizedBox(height: 10),
+        _actionCard(
+          xc,
+          label: connected ? '断开 GitHub 连接' : '重新连接',
+          color: connected ? xc.red : xc.accent,
+          onTap: connected ? _disconnectGithub : _connectGithub,
+        ),
+      ],
     );
   }
 

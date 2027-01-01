@@ -18,6 +18,8 @@ class SettingsService extends ChangeNotifier {
 
   static const List<String> interestOptions = [
     'AI',
+    'MCP',
+    'Skill',
     'Frontend',
     'Mobile',
     'Backend',

@@ -140,8 +140,7 @@ void main() {
     service.dispose();
   });
 
-  test('401 clears the session and keeps pending stars for re-login',
-      () async {
+  test('401 clears the session and keeps pending stars for re-login', () async {
     final store = InMemorySecretStore();
     await store.write('github_access_token', 'expired');
     final client = MockClient((request) async {

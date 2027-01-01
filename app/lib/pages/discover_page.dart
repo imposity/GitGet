@@ -42,6 +42,8 @@ class _DiscoverPageState extends State<DiscoverPage> {
   static const List<String> _categories = [
     '为你推荐',
     'AI',
+    'MCP',
+    'Skill',
     'Frontend',
     'Mobile',
     'Backend',
