@@ -176,10 +176,11 @@ Web 与桌面端自动降级：保存 / 分享不可用时复制项目信息到�
 | `stars` / `forks` / `stars_period` | Star 数、Fork 数、本周期新增 Star |
 | `period` / `category` / `rank` | 所属榜单、分类、排名 |
 | `author_avatar` / `avatar_local` | 头像远程地址（已改写为 200px 高清源）/ 预压缩 WebP 相对路径 |
-| `avatar_size` | 本地头像 WebP 的分辨率（200 表示高清缓存；旧数据缺省为 0，客户端会优先走 200px 远程头像） |
+| `avatar_size` | 本地头像 WebP 的分辨率（160 表示高清缓存；旧数据缺省为 0，客户端会优先走远程 160px 头像） |
 | `cover_image` / `cover_local` | 封面远程地址 / 预压缩 WebP 相对路径 |
+| `cover_color` | 封面主色（`#RRGGBB`），App 用作零流量加载占位 |
 | `gallery` / `gallery_local` | 画廊远程地址列表 / 预压缩 WebP 路径列表 |
-| `readme_excerpt` | README 前 3500 字符，用于详情页展示与自动翻译 |
+| `readme_excerpt` / `readme_zh` | 已从列表 JSON 拆分到 `data/readmes/<key>.json`，详情页按需拉取并本地缓存（旧数据仍可能内联） |
 
 其它数据文件：
 

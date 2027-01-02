@@ -9,6 +9,14 @@ import 'glass_widgets.dart';
 import 'smart_image.dart';
 import 'translatable_text.dart';
 
+Color? parseOptionalHexColor(String? hex) {
+  if (hex == null) return null;
+  final cleaned = hex.replaceAll('#', '').trim();
+  if (cleaned.length != 6) return null;
+  final value = int.tryParse(cleaned, radix: 16);
+  return value == null ? null : Color(0xFF000000 | value);
+}
+
 Color parseHexColor(String hex, {Color fallback = XTheme.blue}) {
   final cleaned = hex.replaceAll('#', '').trim();
   if (cleaned.length == 6) {
@@ -47,9 +55,13 @@ class RepoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final xc = XColors(Theme.of(context).brightness == Brightness.dark);
     final langColor = parseHexColor(item.languageColor);
-    final coverCandidates = ImageUrlHelper.coverCandidates(item);
+    // List cards only use the local WebP cover; repos without one fall back to
+    // the quote card instead of fetching a slow remote image.
+    final coverCandidates =
+        ImageUrlHelper.coverCandidates(item, localOnly: true);
     final avatarCandidates = ImageUrlHelper.avatarCandidates(item);
     final avatarPx = (40 * MediaQuery.of(context).devicePixelRatio).ceil();
+    final coverTint = parseOptionalHexColor(item.coverColor);
     final hasImage = coverCandidates.isNotEmpty;
     final avatarFallback = Container(
       color: xc.fill,
@@ -148,7 +160,7 @@ class RepoCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           if (hasImage)
-            _buildMediaBox(xc, langColor, coverCandidates)
+            _buildMediaBox(xc, langColor, coverCandidates, coverTint)
           else
             _buildQuoteRepoCard(xc, langColor),
           const SizedBox(height: 10),
@@ -205,7 +217,12 @@ class RepoCard extends StatelessWidget {
     );
   }
 
-  Widget _buildMediaBox(XColors xc, Color langColor, List<String> imageUrls) {
+  Widget _buildMediaBox(
+    XColors xc,
+    Color langColor,
+    List<String> imageUrls,
+    Color? coverTint,
+  ) {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
@@ -214,12 +231,35 @@ class RepoCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: AspectRatio(
         aspectRatio: 16 / 9,
-        child: SmartImage(
-          urls: imageUrls,
-          fit: BoxFit.cover,
-          memCacheWidth: 720,
-          placeholder: Container(color: xc.fill),
-          errorWidget: _buildQuoteRepoCard(xc, langColor),
+        child: LayoutBuilder(
+          builder: (layoutContext, constraints) {
+            final dpr = MediaQuery.of(layoutContext).devicePixelRatio;
+            final px = (constraints.maxWidth * dpr).ceil().clamp(160, 720);
+            return SmartImage(
+              urls: imageUrls,
+              fit: BoxFit.cover,
+              memCacheWidth: px,
+              placeholder: _coverPlaceholder(xc, coverTint),
+              errorWidget: _buildQuoteRepoCard(xc, langColor),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  /// Zero-byte placeholder: a soft gradient derived from the cover's average
+  /// color when the scraper provided one, otherwise the neutral fill.
+  Widget _coverPlaceholder(XColors xc, Color? tint) {
+    if (tint == null) return Container(color: xc.fill);
+    final dark = Color.lerp(tint, Colors.black, xc.isDark ? 0.5 : 0.22)!;
+    final light = Color.lerp(tint, Colors.white, xc.isDark ? 0.04 : 0.14)!;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [light, dark],
         ),
       ),
     );

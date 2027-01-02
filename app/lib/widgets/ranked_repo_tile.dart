@@ -47,6 +47,7 @@ class RankedRepoTile extends StatelessWidget {
 
     final coverCandidates = ImageUrlHelper.coverCandidates(item);
     final hasCover = coverCandidates.isNotEmpty;
+    final thumbPx = (56 * MediaQuery.of(context).devicePixelRatio).ceil();
 
     return InkWell(
       onTap: () {
@@ -176,7 +177,7 @@ class RankedRepoTile extends StatelessWidget {
                   child: SmartImage(
                     urls: coverCandidates,
                     fit: BoxFit.cover,
-                    memCacheWidth: 168,
+                    memCacheWidth: thumbPx,
                     placeholder: Container(color: xc.fill),
                   ),
                 ),

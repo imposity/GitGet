@@ -45,6 +45,7 @@ IMAGES_DIR = DATA_DIR / "images"
 COVERS_DIR = IMAGES_DIR / "covers"
 AVATARS_DIR = IMAGES_DIR / "avatars"
 GALLERY_DIR = IMAGES_DIR / "gallery"
+READMES_DIR = DATA_DIR / "readmes"
 TRANSLATION_CACHE_PATH = DATA_DIR / "translation_cache.json"
 IMAGE_CACHE_PATH = DATA_DIR / "image_cache.json"
 HISTORY_PATH = DATA_DIR / "history.json"
@@ -55,12 +56,12 @@ APP_ASSET_DIR = BASE_DIR / "app" / "assets" / "data"
 # Max extra gallery images cached beyond the cover (cover is gallery[0]).
 MAX_GALLERY_CACHE = 3
 # Image compression parameters (keep files tiny: tens of KB each).
-AVATAR_SIZE = 200
-AVATAR_QUALITY = 80
+AVATAR_SIZE = 160
+AVATAR_QUALITY = 76
 COVER_MAX_WIDTH = 720
-COVER_QUALITY = 74
+COVER_QUALITY = 68
 GALLERY_MAX_WIDTH = 720
-GALLERY_QUALITY = 72
+GALLERY_QUALITY = 66
 MAX_IMAGE_BYTES = 6 * 1024 * 1024
 
 HEADERS = {
@@ -187,6 +188,23 @@ def parse_number(text: str) -> int:
 
 def short_hash(value: str) -> str:
     return hashlib.sha1(value.encode("utf-8")).hexdigest()[:12]
+
+
+def readme_key(full_name: str) -> str:
+    """Stable per-repo filename for the on-demand README JSON (matches Dart)."""
+    return re.sub(r"[^A-Za-z0-9._-]", "_", full_name.strip().replace("/", "__"))
+
+
+def average_color_hex(path: Path) -> str | None:
+    """Average RGB of an image, used as a zero-byte loading placeholder."""
+    if Image is None:
+        return None
+    try:
+        with Image.open(path) as img:
+            r, g, b = img.convert("RGB").resize((1, 1), Image.Resampling.LANCZOS).getpixel((0, 0))
+            return f"#{r:02X}{g:02X}{b:02X}"
+    except Exception:
+        return None
 
 
 def is_mostly_chinese(text: str) -> bool:
@@ -628,7 +646,7 @@ def encode_webp(
                 bg.paste(img, mask=img.split()[-1])
                 img = bg
             buf = io.BytesIO()
-            img.save(buf, format="WEBP", quality=quality, method=4)
+            img.save(buf, format="WEBP", quality=quality, method=6)
             return buf.getvalue()
     except Exception:
         return None
@@ -796,6 +814,7 @@ def fetch_trending_list(since: str = "daily") -> list[dict[str, Any]]:
                 "author_avatar": author_avatar,
                 "avatar_size": AVATAR_SIZE,
                 "avatar_local": None,
+                "cover_color": None,
                 "cover_image": None,
                 "cover_local": None,
                 "gallery": [],
@@ -883,11 +902,13 @@ def enrich_and_cache(all_data: dict[str, list[dict[str, Any]]]) -> None:
                 if rel:
                     gallery_local.append(rel)
 
+        cover_color = average_color_hex(DATA_DIR / cover_rel) if cover_rel else None
         return {
             **readme,
             "description_zh": translations.get(full_name),
             "avatar_local": avatar_rel,
             "cover_local": cover_rel,
+            "cover_color": cover_color,
             "gallery_local": gallery_local,
         }
 
@@ -907,6 +928,7 @@ def enrich_and_cache(all_data: dict[str, list[dict[str, Any]]]) -> None:
                 enriched[name] = {
                     "cover_image": None,
                     "cover_local": None,
+                    "cover_color": None,
                     "avatar_local": None,
                     "gallery": [],
                     "gallery_local": [],
@@ -920,6 +942,7 @@ def enrich_and_cache(all_data: dict[str, list[dict[str, Any]]]) -> None:
             d = enriched.get(item["full_name"], {})
             item["cover_image"] = d.get("cover_image")
             item["cover_local"] = d.get("cover_local")
+            item["cover_color"] = d.get("cover_color")
             item["avatar_local"] = d.get("avatar_local")
             item["description_zh"] = d.get("description_zh")
             item["gallery"] = d.get("gallery", [])
@@ -958,6 +981,43 @@ def enrich_and_cache(all_data: dict[str, list[dict[str, Any]]]) -> None:
     )
 
 
+def split_readmes(all_data: dict[str, list[dict[str, Any]]]) -> None:
+    """Move README excerpts out of the list JSON into per-repo files.
+
+    README text is ~80% of the feed payload; the app fetches a single file only
+    when a detail page is opened. Returns nothing; strips the fields in place.
+    """
+    READMES_DIR.mkdir(parents=True, exist_ok=True)
+    written: set[str] = set()
+    for items in all_data.values():
+        for item in items:
+            full_name = item["full_name"]
+            key = readme_key(full_name)
+            if key in written:
+                continue
+            written.add(key)
+            payload = {
+                "full_name": full_name,
+                "readme_excerpt": item.get("readme_excerpt") or "",
+                "readme_zh": item.get("readme_zh"),
+            }
+            (READMES_DIR / f"{key}.json").write_text(
+                json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+                encoding="utf-8",
+            )
+    for f in READMES_DIR.glob("*.json"):
+        if f.stem not in written:
+            try:
+                f.unlink()
+            except OSError:
+                pass
+    for items in all_data.values():
+        for item in items:
+            item.pop("readme_excerpt", None)
+            item.pop("readme_zh", None)
+    print(f"  README files: {len(written)} in {READMES_DIR.relative_to(DATA_DIR)}/")
+
+
 def main() -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     APP_ASSET_DIR.mkdir(parents=True, exist_ok=True)
@@ -975,6 +1035,7 @@ def main() -> None:
     if Image is None:
         print("  [WARN] Pillow not installed; skipping WebP compression.")
     enrich_and_cache(all_data)
+    split_readmes(all_data)
     history = update_history_and_growth(all_data)
 
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -986,7 +1047,10 @@ def main() -> None:
             "items": items,
         }
         out_path = DATA_DIR / f"{period}.json"
-        out_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        out_path.write_text(
+            json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+            encoding="utf-8",
+        )
         print(f"Saved {out_path}")
 
     fallback_path = APP_ASSET_DIR / "daily.json"

@@ -9,6 +9,8 @@ import '../services/repo_service.dart';
 import '../services/settings_service.dart';
 import '../services/translation_service.dart';
 import '../theme/x_theme.dart';
+import '../utils/image_prefetcher.dart';
+import '../utils/image_url_helper.dart';
 import '../widgets/large_title_bar.dart';
 import '../widgets/repo_card.dart';
 import '../widgets/skeleton.dart';
@@ -452,6 +454,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
         ..addAll(batch.map((e) => e.id));
       _loading = false;
     });
+    _prefetchFirstScreen();
 
     if (isRefresh && _scrollController.hasClients) {
       _scrollController.animateTo(
@@ -478,6 +481,26 @@ class _DiscoverPageState extends State<DiscoverPage> {
           ),
         );
     }
+  }
+
+  /// Warm the disk cache for the covers/avatars that are about to be seen.
+  /// Only local CDN URLs are prefetched so no slow remote fallback is touched.
+  void _prefetchFirstScreen() {
+    if (_items.isEmpty) return;
+    final urls = <String>[];
+    for (final item in _items.take(4)) {
+      final covers = ImageUrlHelper.coverCandidates(item, localOnly: true);
+      if (covers.isNotEmpty) urls.add(covers.first);
+    }
+    for (final item in _items.take(3)) {
+      final avatars = ImageUrlHelper.avatarCandidates(item);
+      if (avatars.isNotEmpty) urls.add(avatars.first);
+    }
+    for (final item in _items.skip(4).take(2)) {
+      final covers = ImageUrlHelper.coverCandidates(item, localOnly: true);
+      if (covers.isNotEmpty) urls.add(covers.first);
+    }
+    ImagePrefetcher.instance.enqueue(urls);
   }
 
   Future<void> _loadMore() async {

@@ -113,13 +113,18 @@ class ImageUrlHelper {
   }
 
   /// Ordered cover image candidates: local WebP on CDN first, then remote.
+  /// Pass [localOnly] for list cards so they never hit the slow remote
+  /// fallback (cards without a cached cover show the quote fallback instead).
   static List<String> coverCandidates(
     RepoItem item, {
     int width = 720,
-    int quality = 78,
+    int quality = 68,
+    bool localOnly = false,
   }) {
     final urls = <String>[...localCandidates(item.coverLocal)];
-    _addRemote(urls, item.coverImage, width: width, quality: quality);
+    if (!localOnly) {
+      _addRemote(urls, item.coverImage, width: width, quality: quality);
+    }
     return urls;
   }
 
@@ -128,8 +133,8 @@ class ImageUrlHelper {
   /// avatar and stay as an offline fallback.
   static List<String> avatarCandidates(
     RepoItem item, {
-    int width = 200,
-    int quality = 80,
+    int width = 160,
+    int quality = 76,
   }) {
     final local = localCandidates(item.avatarLocal);
     final remote = <String>[];

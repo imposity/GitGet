@@ -1,10 +1,15 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../utils/gitget_cache_manager.dart';
+import '../utils/image_host_stats.dart';
+
 /// Displays the first working image from an ordered list of candidate URLs.
 ///
 /// Used to try the pre-compressed jsDelivr WebP first, then automatically fall
 /// back to the remote image (via wsrv.nl) if the CDN copy is missing or fails.
+/// Failed hosts are demoted for the rest of the session so later images skip
+/// the slow mirror straight away.
 class SmartImage extends StatefulWidget {
   final List<String> urls;
   final BoxFit fit;
@@ -20,7 +25,7 @@ class SmartImage extends StatefulWidget {
     this.fit = BoxFit.cover,
     this.memCacheWidth,
     this.memCacheHeight,
-    this.fadeInDuration = const Duration(milliseconds: 120),
+    this.fadeInDuration = Duration.zero,
     this.placeholder,
     this.errorWidget,
   });
@@ -49,8 +54,9 @@ class _SmartImageState extends State<SmartImage> {
     }
   }
 
-  void _advance(int failedIndex) {
+  void _advance(int failedIndex, String failedUrl) {
     if (!mounted || failedIndex != _index) return;
+    ImageHostStats.recordFailure(failedUrl);
     if (_index + 1 < widget.urls.length) {
       setState(() => _index++);
     }
@@ -58,8 +64,9 @@ class _SmartImageState extends State<SmartImage> {
 
   @override
   Widget build(BuildContext context) {
-    final urls =
-        widget.urls.where((u) => u.trim().isNotEmpty).toList(growable: false);
+    final urls = ImageHostStats.rank(
+      widget.urls.where((u) => u.trim().isNotEmpty).toList(growable: false),
+    );
     if (urls.isEmpty) {
       return widget.errorWidget ?? const SizedBox.shrink();
     }
@@ -69,6 +76,7 @@ class _SmartImageState extends State<SmartImage> {
 
     return CachedNetworkImage(
       key: ValueKey(url),
+      cacheManager: GitGetCacheManager.instance,
       imageUrl: url,
       fit: widget.fit,
       memCacheWidth: widget.memCacheWidth,
@@ -76,13 +84,17 @@ class _SmartImageState extends State<SmartImage> {
       maxWidthDiskCache: widget.memCacheWidth,
       maxHeightDiskCache: widget.memCacheHeight,
       fadeInDuration: widget.fadeInDuration,
+      fadeOutDuration: Duration.zero,
       placeholder: (_, __) => fallback,
       errorWidget: (_, __, ___) {
         if (idx < urls.length - 1) {
           // Schedule the fallback swap after this build frame.
-          WidgetsBinding.instance.addPostFrameCallback((_) => _advance(idx));
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => _advance(idx, url),
+          );
           return fallback;
         }
+        ImageHostStats.recordFailure(url);
         return widget.errorWidget ?? const SizedBox.shrink();
       },
     );

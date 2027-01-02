@@ -15,6 +15,10 @@ class RepoItem {
   final String category;
   final String authorAvatar;
   final String? coverImage;
+
+  /// Average cover color (`#RRGGBB`) baked by the scraper; used as a
+  /// zero-byte placeholder while the cover image loads.
+  final String? coverColor;
   final List<String> gallery;
   final String readmeExcerpt;
 
@@ -58,6 +62,7 @@ class RepoItem {
     required this.category,
     required this.authorAvatar,
     required this.coverImage,
+    this.coverColor,
     required this.gallery,
     required this.readmeExcerpt,
     this.descriptionZh,
@@ -93,6 +98,7 @@ class RepoItem {
       category: json['category']?.toString() ?? 'Tools',
       authorAvatar: json['author_avatar']?.toString() ?? '',
       coverImage: _nonEmptyString(json['cover_image']),
+      coverColor: _nonEmptyString(json['cover_color']),
       gallery: (json['gallery'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
@@ -137,6 +143,7 @@ class RepoItem {
       'avatar_local': avatarLocal,
       'avatar_size': avatarSize,
       'cover_image': coverImage,
+      'cover_color': coverColor,
       'cover_local': coverLocal,
       'gallery': gallery,
       'gallery_local': galleryLocal,

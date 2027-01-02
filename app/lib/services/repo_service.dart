@@ -28,6 +28,7 @@ class RepoService {
   final Map<String, String> _repoReadmeCache = {};
   List<String>? _hotKeywords;
   DateTime? _hotKeywordsAt;
+  final Map<String, ReadmeExcerpt> _readmeCache = {};
   Map<String, dynamic>? _meta;
   DateTime? _metaAt;
   static const String _topStarsCacheKey = 'gitget_top_stars_cache_v1';
@@ -277,9 +278,15 @@ class RepoService {
     _meta = null;
     _topStars = null;
     _topStarsAt = null;
+    _readmeCache.clear();
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_topStarsCacheKey);
+      final readmeKeys =
+          prefs.getKeys().where((k) => k.startsWith('gitget_readme_')).toList();
+      for (final key in readmeKeys) {
+        await prefs.remove(key);
+      }
     } catch (_) {
       // Ignore cache cleanup failures
     }
@@ -841,6 +848,84 @@ class RepoService {
     return 'Tools';
   }
 
+  /// Stable per-repo filename for the on-demand README JSON (mirrors the
+  /// scraper's `readme_key`).
+  static String readmeKey(String fullName) {
+    return fullName
+        .trim()
+        .replaceAll('/', '__')
+        .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+  }
+
+  /// README excerpt for a repo. New feed JSON omits README text (~80% of the
+  /// payload); it is fetched from `data/readmes/<key>.json` on demand and
+  /// cached locally. Legacy data with an inline excerpt returns immediately.
+  Future<ReadmeExcerpt?> fetchReadmeExcerpt(
+    RepoItem item, {
+    bool forceRefresh = false,
+  }) async {
+    final inline = item.readmeExcerpt.trim();
+    final inlineZh = item.readmeZh?.trim();
+    if (inline.isNotEmpty || (inlineZh != null && inlineZh.isNotEmpty)) {
+      return ReadmeExcerpt(excerpt: inline, zh: item.readmeZh);
+    }
+    final key = readmeKey(item.fullName);
+    final cached = _readmeCache[key];
+    if (!forceRefresh && cached != null) return cached;
+
+    SharedPreferences? prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+    } catch (_) {}
+    final prefsKey = 'gitget_readme_$key';
+    if (!forceRefresh) {
+      final raw = prefs?.getString(prefsKey);
+      if (raw != null && raw.isNotEmpty) {
+        try {
+          final map = json.decode(raw) as Map<String, dynamic>;
+          final result = ReadmeExcerpt(
+            excerpt: map['readme_excerpt']?.toString() ?? '',
+            zh: map['readme_zh']?.toString(),
+          );
+          _readmeCache[key] = result;
+          return result;
+        } catch (_) {
+          // Corrupted cache: refetch below.
+        }
+      }
+    }
+
+    for (final base in remoteBaseUrls) {
+      try {
+        final resp = await http
+            .get(Uri.parse('$base/readmes/$key.json'))
+            .timeout(const Duration(seconds: 6));
+        if (resp.statusCode == 200) {
+          final map =
+              json.decode(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;
+          final result = ReadmeExcerpt(
+            excerpt: map['readme_excerpt']?.toString() ?? '',
+            zh: map['readme_zh']?.toString(),
+          );
+          _readmeCache[key] = result;
+          try {
+            await prefs?.setString(
+              prefsKey,
+              json.encode({
+                'readme_excerpt': result.excerpt,
+                'readme_zh': result.zh,
+              }),
+            );
+          } catch (_) {}
+          return result;
+        }
+      } catch (_) {
+        // Try the next mirror.
+      }
+    }
+    return null;
+  }
+
   /// Top 100 GitHub repositories ordered by total stars (descending).
   ///
   /// Uses the GitHub Search API (`stars:>10000`, sort=stars) with a 30 minute
@@ -955,6 +1040,14 @@ class RepoService {
       isOfflineFallback: isOfflineFallback,
     );
   }
+}
+
+/// README excerpt + pre-baked Chinese translation for one repository.
+class ReadmeExcerpt {
+  final String excerpt;
+  final String? zh;
+
+  const ReadmeExcerpt({required this.excerpt, this.zh});
 }
 
 /// Result of a GitHub-style repository search.

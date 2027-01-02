@@ -46,6 +46,8 @@ class _DetailPageState extends State<DetailPage> {
   bool _showOriginalReadme = false;
   String? _fullReadme;
   bool _loadingFullReadme = false;
+  String? _excerpt;
+  bool _loadingExcerpt = false;
   RepoDetails? _details;
 
   RepoItem get _item => widget.item;
@@ -60,17 +62,44 @@ class _DetailPageState extends State<DetailPage> {
   }
 
   void _initReadme() {
-    final excerpt = _item.readmeExcerpt.trim();
-    if (excerpt.isEmpty) {
-      // GitHub search results ship without README: fetch it on demand.
+    final inline = _item.readmeExcerpt.trim();
+    if (inline.isNotEmpty) {
+      _applyReadmeExcerpt(inline, _item.readmeZh);
+      return;
+    }
+    _loadExcerpt();
+  }
+
+  /// New feed JSON omits README text; fetch it from the CDN on demand and fall
+  /// back to the GitHub API when the file is missing.
+  Future<void> _loadExcerpt() async {
+    final service = widget.repoService;
+    if (service == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _loadFullReadme());
       return;
     }
-    final pre = _item.readmeZh;
-    if (pre != null &&
-        pre.trim().isNotEmpty &&
+    _loadingExcerpt = true;
+    final result = await service.fetchReadmeExcerpt(_item);
+    if (!mounted) return;
+    final excerpt = result?.excerpt.trim() ?? '';
+    if (excerpt.isEmpty) {
+      setState(() => _loadingExcerpt = false);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _loadFullReadme());
+      return;
+    }
+    setState(() {
+      _excerpt = excerpt;
+      _loadingExcerpt = false;
+    });
+    _applyReadmeExcerpt(excerpt, result?.zh);
+  }
+
+  void _applyReadmeExcerpt(String excerpt, String? pre) {
+    final preTrim = pre?.trim();
+    if (preTrim != null &&
+        preTrim.isNotEmpty &&
         !TranslationService.isMostlyChinese(excerpt)) {
-      _readmeZh = pre;
+      _readmeZh = preTrim;
       return;
     }
     _beginReadmeTranslation(
@@ -235,7 +264,7 @@ class _DetailPageState extends State<DetailPage> {
       child: Icon(Icons.code_rounded, size: 20, color: xc.textSecondary),
     );
     final topInset = MediaQuery.of(context).padding.top;
-    final sourceReadme = (_fullReadme ?? item.readmeExcerpt).trim();
+    final sourceReadme = (_fullReadme ?? _excerpt ?? item.readmeExcerpt).trim();
 
     return Scaffold(
       backgroundColor: xc.bg,
@@ -449,7 +478,7 @@ class _DetailPageState extends State<DetailPage> {
                           if (href != null) _openUrl(href);
                         },
                       )
-                    else if (_loadingFullReadme)
+                    else if (_loadingFullReadme || _loadingExcerpt)
                       Row(
                         children: [
                           CupertinoActivityIndicator(
@@ -611,8 +640,9 @@ class _DetailPageState extends State<DetailPage> {
 
   bool get _canLoadFullReadme {
     if (widget.repoService == null || _fullReadme != null) return false;
-    if (_item.readmeExcerpt.trim().isEmpty) return false;
-    return _item.readmeExcerpt.length >= 3000;
+    final current = (_excerpt ?? _item.readmeExcerpt).trim();
+    if (current.isEmpty) return false;
+    return current.length >= 3000;
   }
 
   String _displayReadme(String source) {
@@ -746,6 +776,10 @@ class _DetailPageState extends State<DetailPage> {
       if (optimized != null) optimized,
       url,
     ];
+    final dpr = MediaQuery.of(context).devicePixelRatio;
+    final px = ((MediaQuery.of(context).size.width - 32) * dpr)
+        .ceil()
+        .clamp(360, 1080);
     return GestureDetector(
       onTap: () => _showImagePreview(candidates),
       child: ClipRRect(
@@ -753,7 +787,7 @@ class _DetailPageState extends State<DetailPage> {
         child: SmartImage(
           urls: candidates,
           fit: BoxFit.contain,
-          memCacheWidth: 1080,
+          memCacheWidth: px,
           placeholder: Container(height: 120, color: xc.fill),
           errorWidget: const SizedBox.shrink(),
         ),
@@ -936,6 +970,10 @@ class _DetailPageState extends State<DetailPage> {
   }
 
   Widget _buildGallery(XColors xc, List<List<String>> gallery) {
+    final dpr = MediaQuery.of(context).devicePixelRatio;
+    final px = ((MediaQuery.of(context).size.width - 32) * dpr)
+        .ceil()
+        .clamp(360, 1080);
     return Column(
       children: [
         Container(
@@ -954,7 +992,7 @@ class _DetailPageState extends State<DetailPage> {
                 child: SmartImage(
                   urls: gallery[index],
                   fit: BoxFit.contain,
-                  memCacheWidth: 1080,
+                  memCacheWidth: px,
                   placeholder: Center(
                     child: CupertinoActivityIndicator(
                       radius: 11,
