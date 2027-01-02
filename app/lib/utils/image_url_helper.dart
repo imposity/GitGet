@@ -33,6 +33,32 @@ class ImageUrlHelper {
     return false;
   }
 
+  /// Rewrites GitHub avatar URLs to request a sharper bitmap than the 40px
+  /// thumbnail embedded in the Trending HTML:
+  /// `avatars.githubusercontent.com/u/1?s=40&v=4` -> `?s=200&v=4` and
+  /// `github.com/owner.png?size=96` -> `?size=200`.
+  static String upgradeGithubAvatarUrl(String url, {int size = 200}) {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return trimmed;
+    try {
+      final uri = Uri.parse(trimmed);
+      final host = uri.host.toLowerCase();
+      if (host == 'avatars.githubusercontent.com') {
+        final params = Map<String, String>.from(uri.queryParameters)
+          ..['s'] = '$size';
+        return uri.replace(queryParameters: params).toString();
+      }
+      if (host == 'github.com' && uri.path.toLowerCase().endsWith('.png')) {
+        final params = Map<String, String>.from(uri.queryParameters)
+          ..['size'] = '$size';
+        return uri.replace(queryParameters: params).toString();
+      }
+    } catch (_) {
+      // Malformed URL: leave untouched.
+    }
+    return trimmed;
+  }
+
   /// Normalizes `github.com/owner/repo/raw/branch/path` to `raw.githubusercontent.com`.
   static String normalizeGitHubRaw(String url) {
     final trimmed = url.trim();
@@ -97,16 +123,27 @@ class ImageUrlHelper {
     return urls;
   }
 
-  /// Ordered avatar candidates: local WebP on CDN first, then remote.
+  /// Ordered avatar candidates. New data ships a 200px WebP on the CDN, so it
+  /// goes first; legacy 96px cache entries yield to the sharper 200px remote
+  /// avatar and stay as an offline fallback.
   static List<String> avatarCandidates(
     RepoItem item, {
-    int width = 96,
-    int quality = 75,
+    int width = 200,
+    int quality = 80,
   }) {
-    final urls = <String>[...localCandidates(item.avatarLocal)];
-    _addRemote(urls, item.authorAvatar,
-        width: width, quality: quality, isAvatar: true);
-    return urls;
+    final local = localCandidates(item.avatarLocal);
+    final remote = <String>[];
+    _addRemote(
+      remote,
+      upgradeGithubAvatarUrl(item.authorAvatar, size: width),
+      width: width,
+      quality: quality,
+      isAvatar: true,
+    );
+    if (item.avatarSize >= 160) {
+      return [...local, ...remote];
+    }
+    return [...remote, ...local];
   }
 
   /// Ordered gallery slides. Each slide is a list of fallback URLs; locally

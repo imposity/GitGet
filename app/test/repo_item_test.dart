@@ -30,7 +30,14 @@ void main() {
     expect(cover.last, isNot(contains('cdn.jsdelivr.net')));
 
     final avatar = ImageUrlHelper.avatarCandidates(withZh);
-    expect(avatar.first, contains('/data/images/avatars/'));
+    // Legacy 96px cache entries are demoted behind the 200px remote avatar;
+    // once the scraper bakes 200px WebP the CDN copy stays first.
+    if (withZh.avatarSize >= 160) {
+      expect(avatar.first, contains('/data/images/avatars/'));
+    } else {
+      expect(avatar.first, contains('wsrv.nl'));
+    }
+    expect(avatar.any((u) => u.contains('/data/images/avatars/')), isTrue);
 
     final slides = ImageUrlHelper.gallerySlides(withZh);
     expect(slides, isNotEmpty);

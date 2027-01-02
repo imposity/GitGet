@@ -301,8 +301,8 @@ class _PosterCard extends StatelessWidget {
                         child: SmartImage(
                           urls: avatarCandidates,
                           fit: BoxFit.cover,
-                          memCacheWidth: 80,
-                          memCacheHeight: 80,
+                          memCacheWidth: 144,
+                          memCacheHeight: 144,
                           placeholder: Container(color: _soft),
                           errorWidget: Container(
                             color: _soft,

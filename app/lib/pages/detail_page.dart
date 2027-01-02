@@ -228,6 +228,7 @@ class _DetailPageState extends State<DetailPage> {
     final item = _item;
     final gallery = ImageUrlHelper.gallerySlides(item);
     final avatarCandidates = ImageUrlHelper.avatarCandidates(item);
+    final avatarPx = (52 * MediaQuery.of(context).devicePixelRatio).ceil();
     final avatarFallback = Container(
       color: xc.fill,
       alignment: Alignment.center,
@@ -251,20 +252,17 @@ class _DetailPageState extends State<DetailPage> {
                   children: [
                     Row(
                       children: [
-                        Hero(
-                          tag: '${widget.heroTagPrefix}avatar_${item.id}',
-                          child: ClipOval(
-                            child: SizedBox(
-                              width: 52,
-                              height: 52,
-                              child: SmartImage(
-                                urls: avatarCandidates,
-                                fit: BoxFit.cover,
-                                memCacheWidth: 112,
-                                memCacheHeight: 112,
-                                placeholder: avatarFallback,
-                                errorWidget: avatarFallback,
-                              ),
+                        ClipOval(
+                          child: SizedBox(
+                            width: 52,
+                            height: 52,
+                            child: SmartImage(
+                              urls: avatarCandidates,
+                              fit: BoxFit.cover,
+                              memCacheWidth: avatarPx,
+                              memCacheHeight: avatarPx,
+                              placeholder: avatarFallback,
+                              errorWidget: avatarFallback,
                             ),
                           ),
                         ),

@@ -49,6 +49,7 @@ class RepoCard extends StatelessWidget {
     final langColor = parseHexColor(item.languageColor);
     final coverCandidates = ImageUrlHelper.coverCandidates(item);
     final avatarCandidates = ImageUrlHelper.avatarCandidates(item);
+    final avatarPx = (40 * MediaQuery.of(context).devicePixelRatio).ceil();
     final hasImage = coverCandidates.isNotEmpty;
     final avatarFallback = Container(
       color: xc.fill,
@@ -65,20 +66,17 @@ class RepoCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Hero(
-                tag: '${heroTagPrefix}avatar_${item.id}',
-                child: ClipOval(
-                  child: SizedBox(
-                    width: 40,
-                    height: 40,
-                    child: SmartImage(
-                      urls: avatarCandidates,
-                      fit: BoxFit.cover,
-                      memCacheWidth: 96,
-                      memCacheHeight: 96,
-                      placeholder: avatarFallback,
-                      errorWidget: avatarFallback,
-                    ),
+              ClipOval(
+                child: SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: SmartImage(
+                    urls: avatarCandidates,
+                    fit: BoxFit.cover,
+                    memCacheWidth: avatarPx,
+                    memCacheHeight: avatarPx,
+                    placeholder: avatarFallback,
+                    errorWidget: avatarFallback,
                   ),
                 ),
               ),

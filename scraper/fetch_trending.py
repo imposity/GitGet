@@ -26,7 +26,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin
+from urllib.parse import parse_qs, urlencode, urljoin, urlparse, urlunparse
 
 from readme_translator import has_prose, protect, restore, split_prose_run
 
@@ -55,7 +55,7 @@ APP_ASSET_DIR = BASE_DIR / "app" / "assets" / "data"
 # Max extra gallery images cached beyond the cover (cover is gallery[0]).
 MAX_GALLERY_CACHE = 3
 # Image compression parameters (keep files tiny: tens of KB each).
-AVATAR_SIZE = 96
+AVATAR_SIZE = 200
 AVATAR_QUALITY = 80
 COVER_MAX_WIDTH = 720
 COVER_QUALITY = 74
@@ -158,6 +158,26 @@ CATEGORY_RULES: list[tuple[str, tuple[str, ...]]] = [
         ),
     ),
 ]
+
+
+def upgrade_avatar_url(url: str, size: int = AVATAR_SIZE) -> str:
+    """Ask GitHub's avatar CDN for a sharper bitmap than the default 40px."""
+    if not url:
+        return url
+    try:
+        parsed = urlparse(url.strip())
+        host = parsed.netloc.lower()
+        if host == "avatars.githubusercontent.com":
+            query = parse_qs(parsed.query)
+            query["s"] = [str(size)]
+            return urlunparse(parsed._replace(query=urlencode(query, doseq=True)))
+        if host == "github.com" and parsed.path.lower().endswith(".png"):
+            query = parse_qs(parsed.query)
+            query["size"] = [str(size)]
+            return urlunparse(parsed._replace(query=urlencode(query, doseq=True)))
+    except Exception:
+        pass
+    return url
 
 
 def parse_number(text: str) -> int:
@@ -749,10 +769,10 @@ def fetch_trending_list(since: str = "daily") -> list[dict[str, Any]]:
         stars_period = parse_number(period_el.get_text(strip=True)) if period_el else 0
 
         avatar_el = art.select_one("img.avatar")
-        author_avatar = (
+        author_avatar = upgrade_avatar_url(
             avatar_el["src"]
             if avatar_el and avatar_el.get("src")
-            else f"https://github.com/{owner}.png?size=96"
+            else f"https://github.com/{owner}.png?size={AVATAR_SIZE}"
         )
 
         category = classify_repo(language, description, full_name)
@@ -774,6 +794,7 @@ def fetch_trending_list(since: str = "daily") -> list[dict[str, Any]]:
                 "period": since,
                 "category": category,
                 "author_avatar": author_avatar,
+                "avatar_size": AVATAR_SIZE,
                 "avatar_local": None,
                 "cover_image": None,
                 "cover_local": None,

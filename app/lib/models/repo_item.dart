@@ -33,6 +33,11 @@ class RepoItem {
   /// Repo-relative WebP paths under `data/` (e.g. `images/covers/x.webp`),
   /// served from jsDelivr CDN with zero on-device translation/compression.
   final String? avatarLocal;
+
+  /// Resolution (px) of the cached `avatar_local` WebP; 0 for legacy data
+  /// baked at 96px or for repos that only have a remote avatar.
+  final int avatarSize;
+
   final String? coverLocal;
   final List<String> galleryLocal;
 
@@ -60,6 +65,7 @@ class RepoItem {
     this.streakDays,
     this.starGrowth7d,
     this.avatarLocal,
+    this.avatarSize = 0,
     this.coverLocal,
     this.galleryLocal = const [],
   });
@@ -97,6 +103,7 @@ class RepoItem {
       streakDays: (json['streak_days'] as num?)?.toInt(),
       starGrowth7d: (json['star_growth_7d'] as num?)?.toInt(),
       avatarLocal: _nonEmptyString(json['avatar_local']),
+      avatarSize: (json['avatar_size'] as num?)?.toInt() ?? 0,
       coverLocal: _nonEmptyString(json['cover_local']),
       galleryLocal: (json['gallery_local'] as List<dynamic>?)
               ?.map((e) => e.toString())
@@ -128,6 +135,7 @@ class RepoItem {
       'category': category,
       'author_avatar': authorAvatar,
       'avatar_local': avatarLocal,
+      'avatar_size': avatarSize,
       'cover_image': coverImage,
       'cover_local': coverLocal,
       'gallery': gallery,
