@@ -363,10 +363,6 @@
     "src": "https://raw.githubusercontent.com/soxoj/maigret/main/static/report_alexaimephotography_html_screenshot.png",
     "file": "images/covers/cover-7d6728a71adf-ce5fed50.webp"
   },
-  "google/or-tools|avatar": {
-    "src": "https://avatars.githubusercontent.com/u/4030234?s=40&v=4",
-    "file": "images/avatars/avatar-a528187f0d1e-6098aa29.webp"
-  },
   "soxoj/maigret|gallery1": {
     "src": "https://raw.githubusercontent.com/soxoj/maigret/main/static/report_alexaimephotography_xmind_screenshot.png",
     "file": "images/gallery/gallery1-7d6728a71adf-56666e30.webp"
@@ -398,5 +394,121 @@
   "OpenBMB/MiniCPM-o|gallery3": {
     "src": "https://raw.githubusercontent.com/OpenBMB/MiniCPM-o/HEAD/assets/minicpmo5dot5/simplex_table_3.png",
     "file": "images/gallery/gallery3-3b9c6df58592-516d4d7a.webp"
+  },
+  "t8y2/motty|avatar": {
+    "src": "https://avatars.githubusercontent.com/u/77960507?s=40&v=4",
+    "file": "images/avatars/avatar-16e19cb57997-ae55f896.webp"
+  },
+  "AlexsJones/llmfit|avatar": {
+    "src": "https://avatars.githubusercontent.com/u/1235925?s=40&v=4",
+    "file": "images/avatars/avatar-c1f92e20272d-aaf58dd7.webp"
+  },
+  "LadybirdBrowser/ladybird|avatar": {
+    "src": "https://avatars.githubusercontent.com/u/5954907?s=40&v=4",
+    "file": "images/avatars/avatar-178bd207454e-573755b2.webp"
+  },
+  "google/osv-scanner|avatar": {
+    "src": "https://avatars.githubusercontent.com/u/3151613?s=40&v=4",
+    "file": "images/avatars/avatar-e0293c0105fd-40277226.webp"
+  },
+  "huggingface/speech-to-speech|avatar": {
+    "src": "https://avatars.githubusercontent.com/u/9143109?s=40&v=4",
+    "file": "images/avatars/avatar-ee53b3f72df3-678b1111.webp"
+  },
+  "NVIDIA/SkillEvaluator|avatar": {
+    "src": "https://avatars.githubusercontent.com/u/32655573?s=40&v=4",
+    "file": "images/avatars/avatar-4876fc9e632b-a1fb6663.webp"
+  },
+  "DavidHDev/react-bits|avatar": {
+    "src": "https://avatars.githubusercontent.com/u/48634587?s=40&v=4",
+    "file": "images/avatars/avatar-cf65b69a8f5c-559baf49.webp"
+  },
+  "huggingface/speech-to-speech|cover": {
+    "src": "https://raw.githubusercontent.com/huggingface/speech-to-speech/main/logo.png",
+    "file": "images/covers/cover-ee53b3f72df3-972b2344.webp"
+  },
+  "0x0funky/agent-sprite-forge|gallery1": {
+    "src": "https://raw.githubusercontent.com/0x0funky/agent-sprite-forge/HEAD/src/sponsors/spritefusion.png",
+    "file": "images/gallery/gallery1-ceb388973470-82d6bcd5.webp"
+  },
+  "t8y2/motty|cover": {
+    "src": "https://raw.githubusercontent.com/t8y2/motty/HEAD/assets/readme-hero.png",
+    "file": "images/covers/cover-16e19cb57997-5fb88935.webp"
+  },
+  "DavidHDev/react-bits|cover": {
+    "src": "https://raw.githubusercontent.com/DavidHDev/react-bits/HEAD/public/assets/readme/hero-light.webp",
+    "file": "images/covers/cover-cf65b69a8f5c-28614fa9.webp"
+  },
+  "t8y2/motty|gallery1": {
+    "src": "https://raw.githubusercontent.com/t8y2/motty/HEAD/assets/sponsor-infistar-card.png",
+    "file": "images/gallery/gallery1-16e19cb57997-62cba34c.webp"
+  },
+  "OpenBMB/VoxCPM|avatar": {
+    "src": "https://avatars.githubusercontent.com/u/63361337?s=40&v=4",
+    "file": "images/avatars/avatar-1c5ca40e1bde-2066ddad.webp"
+  },
+  "NVIDIA/warp|avatar": {
+    "src": "https://avatars.githubusercontent.com/u/97630937?s=40&v=4",
+    "file": "images/avatars/avatar-ceb840a20f50-d2eebf4f.webp"
+  },
+  "t8y2/motty|gallery2": {
+    "src": "https://raw.githubusercontent.com/t8y2/motty/HEAD/assets/readme-hosts.png",
+    "file": "images/gallery/gallery2-16e19cb57997-124b7357.webp"
+  },
+  "OpenBMB/VoxCPM|cover": {
+    "src": "https://raw.githubusercontent.com/OpenBMB/VoxCPM/HEAD/assets/voxcpm_logo.png",
+    "file": "images/covers/cover-1c5ca40e1bde-36fe22f5.webp"
+  },
+  "DavidHDev/react-bits|gallery1": {
+    "src": "https://raw.githubusercontent.com/DavidHDev/react-bits/HEAD/public/assets/readme/pro-light.webp",
+    "file": "images/gallery/gallery1-cf65b69a8f5c-b10ddd32.webp"
+  },
+  "OpenBMB/VoxCPM|gallery1": {
+    "src": "https://raw.githubusercontent.com/OpenBMB/VoxCPM/HEAD/assets/feishu-logo.png",
+    "file": "images/gallery/gallery1-1c5ca40e1bde-febfb13c.webp"
+  },
+  "DavidHDev/react-bits|gallery2": {
+    "src": "https://raw.githubusercontent.com/DavidHDev/react-bits/HEAD/public/assets/readme/pro-get-light.webp",
+    "file": "images/gallery/gallery2-cf65b69a8f5c-d722ed3e.webp"
+  },
+  "NVIDIA/warp|cover": {
+    "src": "https://raw.githubusercontent.com/NVIDIA/warp/main/docs/img/header.jpg",
+    "file": "images/covers/cover-ceb840a20f50-49388eab.webp"
+  },
+  "t8y2/motty|gallery3": {
+    "src": "https://raw.githubusercontent.com/t8y2/motty/HEAD/assets/readme-sftp-light.png",
+    "file": "images/gallery/gallery3-16e19cb57997-15faba08.webp"
+  },
+  "OpenBMB/VoxCPM|gallery2": {
+    "src": "https://raw.githubusercontent.com/OpenBMB/VoxCPM/HEAD/assets/discord-logo.png",
+    "file": "images/gallery/gallery2-1c5ca40e1bde-d98ab68b.webp"
+  },
+  "DavidHDev/react-bits|gallery3": {
+    "src": "https://raw.githubusercontent.com/DavidHDev/react-bits/HEAD/public/assets/readme/pro-browse-light.webp",
+    "file": "images/gallery/gallery3-cf65b69a8f5c-865ed48f.webp"
+  },
+  "NVIDIA/warp|gallery1": {
+    "src": "https://media.githubusercontent.com/media/NVIDIA/warp/refs/heads/main/docs/img/examples/core_dem.png",
+    "file": "images/gallery/gallery1-ceb840a20f50-cc4db244.webp"
+  },
+  "NVIDIA/warp|gallery2": {
+    "src": "https://media.githubusercontent.com/media/NVIDIA/warp/refs/heads/main/docs/img/examples/core_fluid.png",
+    "file": "images/gallery/gallery2-ceb840a20f50-b625e02a.webp"
+  },
+  "NVIDIA/warp|gallery3": {
+    "src": "https://media.githubusercontent.com/media/NVIDIA/warp/refs/heads/main/docs/img/examples/core_graph_capture.png",
+    "file": "images/gallery/gallery3-ceb840a20f50-df896dea.webp"
+  },
+  "fastrepl/anarlog|avatar": {
+    "src": "https://avatars.githubusercontent.com/u/61503739?s=40&v=4",
+    "file": "images/avatars/avatar-ab58c1d0d871-1cf1bfd4.webp"
+  },
+  "fastrepl/anarlog|cover": {
+    "src": "https://raw.githubusercontent.com/fastrepl/anarlog/HEAD/apps/desktop/packaging/icons/stable/128x128@2x.png",
+    "file": "images/covers/cover-ab58c1d0d871-380f74c7.webp"
+  },
+  "OpenBMB/VoxCPM|gallery3": {
+    "src": "https://raw.githubusercontent.com/OpenBMB/VoxCPM/HEAD/assets/voxcpm2_model.png",
+    "file": "images/gallery/gallery3-1c5ca40e1bde-3da8d2be.webp"
   }
 }
