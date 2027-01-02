@@ -15,7 +15,7 @@
 
 - **Flutter App**（`app/`）：发现流、趋势榜、Star 总榜、GitHub 全站搜索、项目详情、收藏、GitHub 登录与 Star 同步、个性化「我的」设置，Apple HIG 风格界面，支持跟随系统 / 手动深浅色，Android 端内置原生能力（保存 / 分享海报、每日提醒通知）。
 - **数据流水线**（`scraper/` + `.github/workflows/`）：GitHub Actions 每天北京时间 09:00 运行 Python 脚本，抓取数据、预翻译简介与 README、计算连续上榜与 7 日增长、压缩图片并自动提交回仓库。
-- **静态数据仓库**（`data/`）：`daily.json` / `weekly.json` / `monthly.json`、`history.json`、翻译与图片缓存，以及 `data/images/**` 下的 WebP 图床。
+- **静态数据资产**（独立 `data` 分支的 `data/` 目录）：`daily.json` / `weekly.json` / `monthly.json`、`history.json`、`readmes/`、翻译与图片缓存，以及 `data/images/**` 下的 WebP 图床；该分支每次运行以单个滚动提交强制推送，历史不累积，避免图片把主仓库撑大。
 
 ## ✨ 功能特性
 
@@ -82,10 +82,10 @@ flowchart LR
 
 1. **抓取 Trending**：解析 GitHub Trending 日 / 周 / 月榜，提取项目基本信息、Star、语言与周期新增 Star。
 2. **提取 README 封面与画廊**：过滤徽章、SVG、追踪像素等非展示图片，最多保留 1 张封面 + 3 张画廊图，并截取 README 前 3500 字符作为 `readme_excerpt`。
-3. **预翻译简介与 README**：调用免费翻译接口将英文简介译为简体中文写入 `description_zh`；再用 `scraper/readme_translator.py` 保护代码块、链接、HTML、命令等不翻译片段后，把 README 摘要译为中文写入 `readme_zh`。两类结果均按内容哈希缓存在 `data/translation_cache.json`（README key 为 `readme::<full_name>::<hash>`），内容不变就不会重复翻译。
+3. **预翻译简介与 README**：调用免费翻译接口将英文简介译为简体中文写入 `description_zh`；再用 `scraper/readme_translator.py` 保护代码块、链接、HTML、命令等不翻译片段后，把 README 摘要译为中文写入 `readme_zh`。两类结果均按内容哈希缓存在 `data/translation_cache.json`（README key 为 `readme::<full_name>::<hash>`），内容不变就不会重复翻译；`prune_translation_cache()` 只保留当前榜单引用 + 最近 30 天使用过的条目，并限制最多 2500 条 / 8MB（`translation_meta.json` 记录最近使用日期）。
 4. **历史与成长数据**：`update_history_and_growth()` 维护 `data/history.json`（`daily` 按日期记录上榜仓库、`stars` 按日期记录 Star 快照，保留最近 21 天），据此计算 `streak_days`（连续上榜天数，仅日榜）与 `star_growth_7d`（相对 7 天前快照的 Star 增长）。
-5. **WebP 压缩与内容哈希命名**：头像 96px、封面 / 画廊宽 720px，统一转成 WebP 存入 `data/images/{avatars,covers,gallery}/`。文件名带内容哈希（如 `cover-<repoHash>-<contentHash>.webp`），封面变化时自动换名，避免 CDN 缓存旧图；映射关系记录在 `data/image_cache.json`。
-6. **热门搜索词与输出**：`compute_hot_keywords()` 结合 Top 语言与语料命中词（ai / llm / agent / cli / self-hosted / automation / docker / react / rust / mcp）生成 `meta.json` 的 `hot_keywords`；清理失效图片与缓存后写出三份榜单 JSON、`meta.json`、`history.json` 以及 App 离线兜底资源 `app/assets/data/daily.json`。
+5. **WebP 压缩与内容哈希命名**：头像 160px（q76）、封面 / 画廊宽 720px（q68 / q66），统一转成 WebP（method=6）存入 `data/images/{avatars,covers,gallery}/`；封面同时计算平均主色写入 `cover_color` 用作加载占位。文件名带内容哈希（如 `cover-<repoHash>-<contentHash>.webp`），封面变化时自动换名，避免 CDN 缓存旧图；映射关系记录在 `data/image_cache.json`。
+6. **热门搜索词与输出**：`compute_hot_keywords()` 结合 Top 语言与语料命中词（ai / llm / agent / cli / self-hosted / automation / docker / react / rust / mcp）生成 `meta.json` 的 `hot_keywords`；`split_readmes()` 把 README 摘要与译文拆到 `data/readmes/<key>.json` 后，清理失效图片与缓存，写出三份榜单 JSON、`meta.json`、`history.json` 以及 App 离线兜底资源 `app/assets/data/daily.json`；`data/` 整体发布到 `data` 分支，主分支只提交 `app/assets/data/daily.json`。
 
 GitHub Actions 工作流见 [`.github/workflows/update_trending.yml`](.github/workflows/update_trending.yml)：
 
@@ -278,7 +278,7 @@ flutter build apk --release
 **方式 A：GitHub Actions（推荐）**
 
 1. 将仓库推送到 GitHub，进入 **Actions** 标签页，手动运行一次 `Update GitHub Trending Data`，生成 `readme_zh`、`history.json`、`hot_keywords` 与成长数据；
-2. 之后每天北京时间 09:00 自动更新并提交 `data/` 与 `app/assets/data/daily.json`。
+2. 之后每天北京时间 09:00 自动更新：`data/` 以单个滚动提交强制推送到 `data` 分支（历史始终只有 1 个提交），主分支只提交 `app/assets/data/daily.json`。
 
 **方式 B：本地运行爬虫**
 
@@ -287,7 +287,7 @@ pip install -r scraper/requirements.txt
 python scraper/fetch_trending.py
 ```
 
-脚本会直接改写 `data/` 下的 JSON、WebP 与缓存文件，并同步更新 `app/assets/data/daily.json`。
+脚本会在本地生成 `data/`（已加入 `.gitignore`）下的 JSON、WebP、README 与缓存文件，并同步更新 `app/assets/data/daily.json`。
 
 ### 3. 部署 Web 版（可选）
 

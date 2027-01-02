@@ -35,16 +35,29 @@ jobs:
       - name: Run GitGet scraper
         run: python scraper/fetch_trending.py
 
-      - name: Commit and push updated JSON, WebP images and caches
+      - name: Publish data branch and update offline asset on main
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # data/ contains daily/weekly/monthly JSON, meta, images/ WebP cache,
-          # translation_cache.json and image_cache.json.
-          git add data app/assets/data/daily.json
-          if git diff --staged --quiet; then
-            echo "No changes to commit."
+
+          # 1) Keep the small bundled offline asset on main in sync.
+          git add app/assets/data/daily.json
+          if git diff --cached --quiet; then
+            echo "No offline asset changes to commit."
           else
             git commit -m "chore: update daily GitHub trending data ($(date -u +'%Y-%m-%d'))"
-            git push
+            git push origin HEAD:main
           fi
+
+          # 2) Publish all of data/ (JSON, WebP images, READMEs, caches) to the
+          #    orphan `data` branch as a single rolling commit. The branch is
+          #    force-pushed each run, so its history never grows past 1 commit
+          #    and images cannot bloat the repository over time.
+          export GIT_INDEX_FILE=/tmp/gitget-data-index
+          rm -f "$GIT_INDEX_FILE"
+          git read-tree --empty
+          git add -f data
+          tree=$(git write-tree)
+          unset GIT_INDEX_FILE
+          commit=$(git commit-tree "$tree" -m "chore: update data ($(date -u +'%Y-%m-%d'))")
+          git push --force origin "$commit:refs/heads/data"

@@ -66,7 +66,7 @@ void main() {
     expect(
       candidates,
       contains(
-        'https://cdn.jsdelivr.net/gh/imposity/GitGet@main/data/images/avatars/avatar-abc.webp',
+        'https://cdn.jsdelivr.net/gh/imposity/GitGet@data/data/images/avatars/avatar-abc.webp',
       ),
     );
   });
@@ -81,7 +81,7 @@ void main() {
     );
     expect(
       candidates.first,
-      'https://cdn.jsdelivr.net/gh/imposity/GitGet@main/data/images/avatars/avatar-abc.webp',
+      'https://cdn.jsdelivr.net/gh/imposity/GitGet@data/data/images/avatars/avatar-abc.webp',
     );
   });
 

@@ -8,9 +8,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/repo_item.dart';
 
 class RepoService {
+  /// Data lives on the orphan `data` branch (force-pushed daily, single
+  /// commit) so images/JSON never bloat the main repository history.
   static const List<String> remoteBaseUrls = [
-    'https://cdn.jsdelivr.net/gh/imposity/GitGet@main/data',
-    'https://raw.githubusercontent.com/imposity/GitGet/main/data',
+    'https://cdn.jsdelivr.net/gh/imposity/GitGet@data/data',
+    'https://fastly.jsdelivr.net/gh/imposity/GitGet@data/data',
+    'https://raw.githubusercontent.com/imposity/GitGet/data/data',
   ];
 
   final Random _random = Random();

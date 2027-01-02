@@ -47,6 +47,10 @@ AVATARS_DIR = IMAGES_DIR / "avatars"
 GALLERY_DIR = IMAGES_DIR / "gallery"
 READMES_DIR = DATA_DIR / "readmes"
 TRANSLATION_CACHE_PATH = DATA_DIR / "translation_cache.json"
+TRANSLATION_META_PATH = DATA_DIR / "translation_meta.json"
+TRANSLATION_TTL_DAYS = 30
+TRANSLATION_MAX_ENTRIES = 2500
+TRANSLATION_MAX_BYTES = 8 * 1024 * 1024
 IMAGE_CACHE_PATH = DATA_DIR / "image_cache.json"
 HISTORY_PATH = DATA_DIR / "history.json"
 HISTORY_KEEP_DAYS = 21
@@ -351,6 +355,67 @@ def translate_with_retry(text: str, attempts: int = 2) -> str | None:
         if attempt < attempts - 1:
             time.sleep(1.5 * (attempt + 1))
     return None
+
+
+def prune_translation_cache(
+    cache: dict[str, str],
+    meta: dict[str, str],
+    all_data: dict[str, list[dict[str, Any]]],
+) -> int:
+    """Keeps the translation cache bounded: current feeds + 30-day TTL + caps."""
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    for key in cache:
+        meta.setdefault(key, today)
+
+    keep: set[str] = set()
+    for items in all_data.values():
+        for item in items:
+            name = item["full_name"]
+            desc = (item.get("description") or "").strip()
+            if desc:
+                keep.add(translation_cache_key(name, desc))
+            readme = (item.get("readme_excerpt") or "").strip()
+            if readme:
+                keep.add(f"readme::{name}::{short_hash(readme)}")
+    for key in keep:
+        if key in cache:
+            meta[key] = today
+
+    cutoff = (
+        datetime.now(timezone.utc) - timedelta(days=TRANSLATION_TTL_DAYS)
+    ).strftime("%Y-%m-%d")
+    removed = 0
+    for key in list(cache.keys()):
+        if key in keep:
+            continue
+        last = meta.get(key, "")
+        if not last or last < cutoff:
+            cache.pop(key, None)
+            meta.pop(key, None)
+            removed += 1
+
+    def drop_oldest(limit_check) -> None:
+        nonlocal removed
+        candidates = sorted(
+            (k for k in cache if k not in keep), key=lambda k: meta.get(k, "")
+        )
+        for key in candidates:
+            if not limit_check():
+                break
+            cache.pop(key, None)
+            meta.pop(key, None)
+            removed += 1
+
+    drop_oldest(lambda: len(cache) > TRANSLATION_MAX_ENTRIES)
+    drop_oldest(
+        lambda: bool(cache)
+        and len(json.dumps(cache, ensure_ascii=False).encode("utf-8"))
+        > TRANSLATION_MAX_BYTES
+    )
+    for key in list(meta.keys()):
+        if key not in cache:
+            meta.pop(key, None)
+    return removed
 
 
 def pretranslate_all(
@@ -844,6 +909,11 @@ def enrich_and_cache(all_data: dict[str, list[dict[str, Any]]]) -> None:
         for k, v in _load_json_dict(TRANSLATION_CACHE_PATH).items()
         if v
     }
+    translation_meta = {
+        str(k): str(v)
+        for k, v in _load_json_dict(TRANSLATION_META_PATH).items()
+        if v
+    }
     image_cache = _load_json_dict(IMAGE_CACHE_PATH)
 
     # Phase A: translations (bounded concurrency so the free endpoint won't 429).
@@ -955,6 +1025,16 @@ def enrich_and_cache(all_data: dict[str, list[dict[str, Any]]]) -> None:
     for items in all_data.values():
         for item in items:
             item["readme_zh"] = readme_translations.get(item["full_name"])
+
+    removed_translations = prune_translation_cache(
+        translation_cache, translation_meta, all_data
+    )
+    _save_json_dict(TRANSLATION_CACHE_PATH, translation_cache)
+    _save_json_dict(TRANSLATION_META_PATH, translation_meta)
+    print(
+        f"  Translation cache: {len(translation_cache)} entries kept, "
+        f"{removed_translations} pruned"
+    )
 
     _save_json_dict(IMAGE_CACHE_PATH, image_cache)
 

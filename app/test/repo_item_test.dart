@@ -7,7 +7,7 @@ import 'package:gitget/utils/image_url_helper.dart';
 
 void main() {
   test('parses pre-translated description and local WebP image fields', () {
-    final raw = File('../data/daily.json').readAsStringSync();
+    final raw = File('assets/data/daily.json').readAsStringSync();
     final map = json.decode(raw) as Map<String, dynamic>;
     final items = (map['items'] as List<dynamic>)
         .map((e) => RepoItem.fromJson(e as Map<String, dynamic>))
@@ -24,7 +24,7 @@ void main() {
     expect(
       cover.first,
       startsWith(
-        'https://cdn.jsdelivr.net/gh/imposity/GitGet@main/data/images/covers/',
+        'https://cdn.jsdelivr.net/gh/imposity/GitGet@data/data/images/covers/',
       ),
     );
     expect(cover.last, isNot(contains('cdn.jsdelivr.net')));

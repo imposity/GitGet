@@ -11,12 +11,12 @@ import '../models/repo_item.dart';
 class ImageUrlHelper {
   /// jsDelivr mirrors for this repository's `main` branch `data/` directory.
   static const List<String> cdnBases = [
-    'https://cdn.jsdelivr.net/gh/imposity/GitGet@main/data',
-    'https://fastly.jsdelivr.net/gh/imposity/GitGet@main/data',
+    'https://cdn.jsdelivr.net/gh/imposity/GitGet@data/data',
+    'https://fastly.jsdelivr.net/gh/imposity/GitGet@data/data',
   ];
 
   static const String rawDataBase =
-      'https://raw.githubusercontent.com/imposity/GitGet/main/data';
+      'https://raw.githubusercontent.com/imposity/GitGet/data/data';
 
   /// Returns true if the URL is an SVG or known non-photo badge that Flutter's
   /// raster image decoder cannot display efficiently.
